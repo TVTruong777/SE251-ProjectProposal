@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Card } from "./ui/card";
 import { Button } from "./ui/button";
 import { FolderKanban } from "lucide-react";
@@ -11,19 +12,35 @@ interface LoginProps {
 }
 
 export default function Login({ onLogin }: LoginProps) {
-  const handleEmailPasswordLogin = () => {
-    // Mock Google login - in production, this would use Supabase Auth with Google OAuth
-    const mockUser = {
-      name: "Nguyễn Thị Bông",
-      email: "bongbóng",
-      avatar:
-        "https://fptshop.com.vn/tin-tuc/thu-thuat/cheems-meme-170773",
-    };
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
 
-    // Simulate login delay
-    setTimeout(() => {
-      onLogin(mockUser);
-    }, 500);
+  const handleEmailPasswordLogin = async () => {
+    try {
+      const authHeader = "Basic " + btoa(`${email}:${password}`);
+
+      const response = await fetch("http://localhost:8000/auth/login", {
+        method: "POST",
+        headers: {
+          Authorization: authHeader,
+        },
+      });
+
+      if (!response.ok) throw new Error("Invalid email or password");
+
+      const data = await response.json();
+
+      // backend returns: message, email, username
+      onLogin({
+        name: data.username, // frontend requires name
+        email: data.email,
+        avatar:
+          "https://fptshop.com.vn/tin-tuc/thu-thuat/cheems-meme-170773",
+      });
+    } catch (err: any) {
+      setError(err.message);
+    }
   };
 
   return (
@@ -39,73 +56,48 @@ export default function Login({ onLogin }: LoginProps) {
           </p>
         </div>
 
-        <div className="space-y-4">
-<div className="space-y-4 w-full max-w-sm mx-auto">
+        {/* Error Display */}
+        {error && (
+          <p className="text-red-600 text-sm mb-4 text-center">{error}</p>
+        )}
 
-  {/* Email Input Field */}
-  <div>
-    <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">
-      Email Address
-    </label>
-    <input
-      id="email"
-      name="email"
-      type="email"
-      required
-      className="appearance-none block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
-      placeholder="you@example.com"
-      // Add value and onChange handlers here for state management (e.g., value={email} onChange={handleEmailChange})
-    />
-  </div>
-
-  {/* Password Input Field */}
-  <div>
-    <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-1">
-      Password
-    </label>
-    <input
-      id="password"
-      name="password"
-      type="password"
-      required
-      className="appearance-none block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
-      placeholder="Enter your password"
-      // Add value and onChange handlers here for state management (e.g., value={password} onChange={handlePasswordChange})
-    />
-  </div>
-
-  {/* The 'Log In' Button (from the previous request) */}
-  <div className="pt-2"> {/* Added some top padding for separation */}
-    <Button
-      onClick={handleEmailPasswordLogin}
-      className="w-full bg-blue-600 hover:bg-blue-700 text-white shadow-md"
-      size="lg"
-    >
-      Log In
-    </Button>
-  </div>
-</div>
-
-          <div className="relative">
-            <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-gray-300"></div>
-            </div>
+        <div className="space-y-4 w-full max-w-sm mx-auto">
+          {/* Email input */}
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Email Address
+            </label>
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+              className="block w-full px-3 py-2 border rounded-md"
+            />
           </div>
-        </div>
 
-        <div className="mt-8 text-center text-sm text-gray-600">
-          <p>
-            By continuing, you agree to our Terms of Service and
-            Privacy Policy
-          </p>
-        </div>
+          {/* Password input */}
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Password
+            </label>
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+              className="block w-full px-3 py-2 border rounded-md"
+            />
+          </div>
 
-        <div className="mt-8 p-4 bg-blue-50 border border-blue-200 rounded-lg">
-          <p className="text-sm text-blue-800">
-            <strong>Note:</strong> This is a demo application.
-            In production, Google sign-in would be handled
-            securely through Supabase authentication.
-          </p>
+          {/* Login Button */}
+          <Button
+            onClick={handleEmailPasswordLogin}
+            className="w-full bg-blue-600 hover:bg-blue-700 text-white"
+            size="lg"
+          >
+            Log In
+          </Button>
         </div>
       </Card>
     </div>
