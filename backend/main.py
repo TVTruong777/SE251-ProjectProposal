@@ -1,16 +1,24 @@
 from fastapi import FastAPI, Depends
 from sqlalchemy.orm import Session
-from database import get_db, engine
-from models import Submission, Task
-from models import Base
+from fastapi.middleware.cors import CORSMiddleware
+from databases import get_db, engine
 
-Base.metadata.create_all(bind=engine)
+from auth import router as auth_router
+
+
 app = FastAPI()
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],  # Allows all origins (for testing)
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.include_router(auth_router)
 
 @app.get("/")
 def read_root():
     return {"message": "Server is running!"}
 
-@app.get("/submissions")
-def get_submissions(db: Session = Depends(get_db)):
-    return db.query(Submission).all()
