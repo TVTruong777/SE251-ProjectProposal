@@ -53,6 +53,8 @@ export default function Login({ onLogin }: LoginProps) {
           <h1 className="mb-2">Welcome to TaskFlow</h1>
           <p className="text-gray-600">
             Manage your projects and tasks efficiently
+            Email Address: alice@example.com
+            password: pass123
           </p>
         </div>
 

@@ -40,6 +40,7 @@ def read_current_user(user: User = Depends(verify_user)):
         "phone_number": user.phone,
         "location": user.location,
         "bio": user.bio,
+        "joinedDate": user.join_date,
     }
 
 
