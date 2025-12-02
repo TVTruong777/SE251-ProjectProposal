@@ -1,162 +1,204 @@
-CREATE DATABASE database_webapp;
+-- ====================================================================
+-- TaskFlow Database Schema
+-- ====================================================================
 
--- 1. Create enum types
-CREATE TYPE project_status_t AS ENUM ('active','on-hold','completed');
-CREATE TYPE task_status_t    AS ENUM ('pending','in-progress','completed');
-CREATE TYPE task_priority_t  AS ENUM ('high','medium','low');
+-- Create database
+DROP DATABASE IF EXISTS TaskFlow;
+CREATE DATABASE TaskFlow CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE TaskFlow;
 
--- 2. Users
-CREATE TABLE Users (
-  user_id    BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  email      TEXT NOT NULL UNIQUE,
-  password   TEXT NOT NULL,
-  full_name  TEXT,
-  avatar_url TEXT,
-  job_title  TEXT,
-  phone      TEXT,
-  location   TEXT,
-  bio        TEXT,
-  join_date  TIMESTAMPTZ NOT NULL DEFAULT now()
-);
+-- ====================================================================
+-- 1. users Table - Manages user account information
+-- ====================================================================
+CREATE TABLE User (
+    user_id INT AUTO_INCREMENT PRIMARY KEY,
+    email VARCHAR(255) NOT NULL UNIQUE,
+    password VARCHAR(255) NOT NULL,
+    full_name VARCHAR(255) NOT NULL,
+    avatar_url VARCHAR(500),
+    job_title VARCHAR(100),
+    phone VARCHAR(20),
+    location VARCHAR(255),
+    bio TEXT,
+    join_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 
--- 3. Projects
-CREATE TABLE Projects (
-  project_id       BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  name             TEXT NOT NULL,
-  description      TEXT,
-  status           project_status_t NOT NULL DEFAULT 'active',
-  progress_percent SMALLINT CHECK (progress_percent >= 0 AND progress_percent <= 100) DEFAULT 0,
-  deadline         TIMESTAMPTZ,
-  created_by       BIGINT NOT NULL,
-  CONSTRAINT fk_projects_created_by FOREIGN KEY (created_by) REFERENCES users(user_id) ON DELETE RESTRICT
-);
+    INDEX idx_email (email),
+    INDEX idx_full_name (full_name)
+) ENGINE=InnoDB;
 
--- 4. Project Members (junction)
-CREATE TABLE ProjectMember (
-  project_id  BIGINT NOT NULL,
-  user_id     BIGINT NOT NULL,
-  role        TEXT NOT NULL,
-  initials    TEXT,
-  color_theme TEXT,
-  can_edit    BOOLEAN NOT NULL DEFAULT FALSE,
-  can_delete  BOOLEAN NOT NULL DEFAULT FALSE,
-  can_invite  BOOLEAN NOT NULL DEFAULT FALSE,
-  PRIMARY KEY (project_id, user_id),
-  CONSTRAINT fk_pm_project FOREIGN KEY (project_id) REFERENCES projects(project_id) ON DELETE CASCADE,
-  CONSTRAINT fk_pm_user    FOREIGN KEY (user_id)    REFERENCES users(user_id)    ON DELETE CASCADE
-);
+-- ====================================================================
+-- 2. projects Table - Manages project information
+-- ====================================================================
+CREATE TABLE Project (
+    project_id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(255) NOT NULL,
+    description TEXT,
+    status ENUM('active', 'on-hold', 'completed') NOT NULL DEFAULT 'active',
+    progress_percent DECIMAL(5,2) DEFAULT 0.00 CHECK (progress_percent >= 0 AND progress_percent <= 100),
+    deadline DATE,
+    created_by INT NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 
--- 5. Tasks
-CREATE TABLE Tasks (
-  task_id     BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  project_id  BIGINT NOT NULL,
-  title       TEXT NOT NULL,
-  description TEXT,
-  priority    task_priority_t NOT NULL DEFAULT 'medium',
-  status      task_status_t NOT NULL DEFAULT 'pending',
-  due_date    TIMESTAMPTZ,
-  assigned_by BIGINT,        -- assigner (may be NULL for system tasks)
-  assignee_id BIGINT,        -- assignee (may be NULL)
-  CONSTRAINT fk_tasks_project    FOREIGN KEY (project_id)  REFERENCES projects(project_id) ON DELETE CASCADE,
-  CONSTRAINT fk_tasks_assignedby FOREIGN KEY (assigned_by) REFERENCES users(user_id)     ON DELETE SET NULL,
-  CONSTRAINT fk_tasks_assignee   FOREIGN KEY (assignee_id) REFERENCES users(user_id)     ON DELETE SET NULL
-);
+    FOREIGN KEY (created_by) REFERENCES User(user_id) ON DELETE RESTRICT ON UPDATE CASCADE,
+    INDEX idx_status (status),
+    INDEX idx_created_by (created_by),
+    INDEX idx_deadline (deadline)
+) ENGINE=InnoDB;
 
--- 6. Submissions
--- Semantic constraint 6 interpreted as: "one submission per task" -> enforce UNIQUE(task_id)
-CREATE TABLE Submissions (
-  submission_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  task_id       BIGINT NOT NULL UNIQUE,
-  submitted_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
-  status        TEXT,
-  comment       TEXT,
-  feedback      TEXT,
-  CONSTRAINT fk_submissions_task FOREIGN KEY (task_id) REFERENCES tasks(task_id) ON DELETE CASCADE,
-  CONSTRAINT chk_submissions_time CHECK (submitted_at <= now())
-);
+-- ====================================================================
+-- 3. project_members Table - Manages project members
+-- ====================================================================
+CREATE TABLE ProjectMembers (
+    project_id INT NOT NULL,
+    user_id INT NOT NULL,
+    role ENUM('admin', 'editor', 'viewer') NOT NULL DEFAULT 'viewer',
+    initials VARCHAR(5),
+    color_theme VARCHAR(7) DEFAULT '#3B82F6',
+    can_edit BOOLEAN DEFAULT FALSE,
+    can_delete BOOLEAN DEFAULT FALSE,
+    can_invite BOOLEAN DEFAULT FALSE,
+    joined_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 
--- 7. Attachments
-CREATE TABLE Attachments (
-  attachment_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  name          TEXT NOT NULL,
-  file_type     TEXT,
-  file_size     BIGINT,
-  file_url      TEXT NOT NULL,
-  uploaded_by   BIGINT NOT NULL,
-  uploaded_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
-  project_id    BIGINT,       -- either project_id OR submission_id must be NOT NULL (exclusive)
-  submission_id BIGINT,
-  CONSTRAINT fk_attachments_uploader FOREIGN KEY (uploaded_by) REFERENCES users(user_id) ON DELETE SET NULL,
-  CONSTRAINT fk_attachments_project  FOREIGN KEY (project_id)    REFERENCES projects(project_id) ON DELETE CASCADE,
-  CONSTRAINT fk_attachments_submission FOREIGN KEY (submission_id) REFERENCES submissions(submission_id) ON DELETE CASCADE,
-  -- XOR constraint: exactly one of project_id or submission_id is NOT NULL
-  CONSTRAINT chk_attachments_xor CHECK (
-    (project_id IS NOT NULL AND submission_id IS NULL)
-    OR
-    (project_id IS NULL AND submission_id IS NOT NULL)
-  )
-);
+    PRIMARY KEY (project_id, user_id),
+    FOREIGN KEY (project_id) REFERENCES Project(project_id) ON DELETE CASCADE ON UPDATE CASCADE,
+    FOREIGN KEY (user_id) REFERENCES User(user_id) ON DELETE CASCADE ON UPDATE CASCADE,
+    INDEX idx_role (role),
+    INDEX idx_user (user_id)
+) ENGINE=InnoDB;
 
--- 8. Invitations
-CREATE TABLE Invitations (
-  invitation_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  project_id    BIGINT NOT NULL,
-  invited_by    BIGINT NOT NULL,
-  invited_email TEXT NOT NULL,
-  target_role   TEXT,
-  status        TEXT NOT NULL DEFAULT 'pending',
-  invited_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
-  CONSTRAINT fk_invitations_project FOREIGN KEY (project_id) REFERENCES projects(project_id) ON DELETE CASCADE,
-  CONSTRAINT fk_invitations_inviter FOREIGN KEY (invited_by)  REFERENCES users(user_id)    ON DELETE CASCADE
-);
+-- ====================================================================
+-- 4. tasks Table - Manages tasks and work items
+-- ====================================================================
+CREATE TABLE Task (
+    task_id INT AUTO_INCREMENT PRIMARY KEY,
+    project_id INT NOT NULL,
+    title VARCHAR(255) NOT NULL,
+    description TEXT,
+    priority ENUM('high', 'medium', 'low') NOT NULL DEFAULT 'medium',
+    status ENUM('pending', 'in-progress', 'completed') NOT NULL DEFAULT 'pending',
+    due_date DATETIME,
+    assigned_by INT,
+    assignee_id INT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 
--- 9. Notifications
-CREATE TABLE Notifications (
-  notification_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  user_id         BIGINT NOT NULL,
-  type            TEXT,
-  title           TEXT,
-  message         TEXT,
-  is_read         BOOLEAN NOT NULL DEFAULT FALSE,
-  created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
-  CONSTRAINT fk_notifications_user FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
-);
+    FOREIGN KEY (project_id) REFERENCES Project(project_id) ON DELETE CASCADE ON UPDATE CASCADE,
+    FOREIGN KEY (assigned_by) REFERENCES User(user_id) ON DELETE SET NULL ON UPDATE CASCADE,
+    FOREIGN KEY (assignee_id) REFERENCES User(user_id) ON DELETE SET NULL ON UPDATE CASCADE,
+    INDEX idx_project (project_id),
+    INDEX idx_status (status),
+    INDEX idx_priority (priority),
+    INDEX idx_assignee (assignee_id),
+    INDEX idx_due_date (due_date)
+) ENGINE=InnoDB;
 
--- 10. ProjectMessage and Message
-CREATE TABLE ProjectMessage (
-  project_message_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  project_id         BIGINT NOT NULL,
-  CONSTRAINT fk_pm_projectmsg_project FOREIGN KEY (project_id) REFERENCES projects(project_id) ON DELETE CASCADE
-);
+-- ====================================================================
+-- 5. submissions Table - Manages task submissions and work results
+-- ====================================================================
+CREATE TABLE Submission (
+    submission_id INT AUTO_INCREMENT PRIMARY KEY,
+    task_id INT NOT NULL UNIQUE,
+    submitted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    status ENUM('submitted', 'approved', 'rejected', 'revision-requested') NOT NULL DEFAULT 'submitted',
+    comment TEXT,
+    feedback TEXT,
+    reviewed_at TIMESTAMP NULL,
 
+    FOREIGN KEY (task_id) REFERENCES Task(task_id) ON DELETE CASCADE ON UPDATE CASCADE,
+    INDEX idx_task (task_id),
+    INDEX idx_status (status),
+    INDEX idx_submitted_at (submitted_at)
+) ENGINE=InnoDB;
+
+-- ====================================================================
+-- 6. attachments Table - Manages file attachments
+-- ====================================================================
+CREATE TABLE Attachment (
+    attachment_id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(255) NOT NULL,
+    file_type VARCHAR(50),
+    file_size BIGINT COMMENT 'File size in bytes',
+    file_url VARCHAR(500) NOT NULL,
+    uploaded_by INT NOT NULL,
+    uploaded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    project_id INT NULL,
+    submission_id INT NULL,
+
+    FOREIGN KEY (uploaded_by) REFERENCES User(user_id) ON DELETE RESTRICT ON UPDATE CASCADE,
+    FOREIGN KEY (project_id) REFERENCES Project(project_id) ON DELETE CASCADE ON UPDATE CASCADE,
+    FOREIGN KEY (submission_id) REFERENCES Submission(submission_id) ON DELETE CASCADE ON UPDATE CASCADE,
+
+    INDEX idx_project (project_id),
+    INDEX idx_submission (submission_id),
+    INDEX idx_uploaded_by (uploaded_by),
+    INDEX idx_uploaded_at (uploaded_at)
+) ENGINE=InnoDB;
+
+-- ====================================================================
+-- 7. invitations Table - Manages project invitations
+-- ====================================================================
+CREATE TABLE Invitation (
+    invitation_id INT AUTO_INCREMENT PRIMARY KEY,
+    project_id INT NOT NULL,
+    invited_by INT NOT NULL,
+    invited_email VARCHAR(255) NOT NULL,
+    target_role ENUM('admin', 'editor', 'viewer') NOT NULL DEFAULT 'viewer',
+    status ENUM('pending', 'accepted', 'declined') NOT NULL DEFAULT 'pending',
+    invited_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    responded_at TIMESTAMP NULL,
+    invitation_token VARCHAR(255) UNIQUE,
+
+    FOREIGN KEY (project_id) REFERENCES Project(project_id) ON DELETE CASCADE ON UPDATE CASCADE,
+    FOREIGN KEY (invited_by) REFERENCES User(user_id) ON DELETE CASCADE ON UPDATE CASCADE,
+
+    INDEX idx_project (project_id),
+    INDEX idx_status (status),
+    INDEX idx_email (invited_email),
+    INDEX idx_token (invitation_token)
+) ENGINE=InnoDB;
+
+-- ====================================================================
+-- 8. notifications Table - Manages system notifications
+-- ====================================================================
+CREATE TABLE Notification (
+    notification_id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    type ENUM('new-task', 'deadline', 'invitation', 'submission', 'comment', 'mention', 'update', 'other') NOT NULL,
+    title VARCHAR(255) NOT NULL,
+    message TEXT,
+    is_read BOOLEAN DEFAULT FALSE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    read_at TIMESTAMP NULL,
+    related_project_id INT NULL,
+    related_task_id INT NULL,
+
+    FOREIGN KEY (user_id) REFERENCES User(user_id) ON DELETE CASCADE ON UPDATE CASCADE,
+    FOREIGN KEY (related_project_id) REFERENCES Project(project_id) ON DELETE CASCADE ON UPDATE CASCADE,
+    FOREIGN KEY (related_task_id) REFERENCES Task(task_id) ON DELETE CASCADE ON UPDATE CASCADE,
+
+    INDEX idx_user (user_id),
+    INDEX idx_is_read (is_read),
+    INDEX idx_type (type),
+    INDEX idx_created_at (created_at)
+) ENGINE=InnoDB;
+
+-- ====================================================================
+-- 9. message Table
+-- ====================================================================
 CREATE TABLE Message (
-  message_id          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  project_message_id  BIGINT NOT NULL,
-  user_id             BIGINT NOT NULL,
+  message_id          INT AUTO_INCREMENT PRIMARY KEY,
+  project_id  INT NOT NULL,
+  user_id             INT NOT NULL,
   content             TEXT NOT NULL,
   is_read             BOOLEAN NOT NULL DEFAULT FALSE,
-  sent_at             TIMESTAMPTZ NOT NULL DEFAULT now(),
-  CONSTRAINT fk_message_pm FOREIGN KEY (project_message_id) REFERENCES ProjectMessage(project_message_id) ON DELETE CASCADE,
-  CONSTRAINT fk_message_user FOREIGN KEY (user_id)            REFERENCES users(user_id)           ON DELETE SET NULL
+  sent_at             TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_message_pm FOREIGN KEY (project_id)
+    REFERENCES Project(project_id) ON DELETE CASCADE,
+  CONSTRAINT fk_message_user FOREIGN KEY (user_id)
+    REFERENCES User(user_id) ON DELETE CASCADE
 );
 
--- 11. Indexes (optional helpful ones)
-CREATE INDEX idx_tasks_project ON tasks(project_id);
-CREATE INDEX idx_submissions_task ON submissions(task_id);
-CREATE INDEX idx_attachments_project ON attachments(project_id);
-CREATE INDEX idx_attachments_submission ON attachments(submission_id);
-CREATE INDEX idx_invitations_project ON invitations(project_id);
-
-
-
--- 13. (Optional) Additional safety: ensure a project member can only have one role at a time:
---     The PK (project_id,user_id) already ensures at most one row per user per project.
---     If you want to prevent the same role appearing for multiple users that violates "one Role at a time" semantic,
---     that's unusual — we interpret your semantic as "a member (user) can have only one role per project (enforced by PK)."
-
--- 14. Example: enforce that project.status must be one of enum values already handled by enum type.
-
--- 15. (Optional) Grants (adjust to your needs)
--- GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO your_app_role;
-
+-- ====================================================================
 -- End of script
+-- ====================================================================
