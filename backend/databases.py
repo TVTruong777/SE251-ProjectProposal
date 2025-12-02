@@ -5,7 +5,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker, Session, declarative_base
 
 DATABASE_URL = \
-    "postgresql+psycopg2://admin:truong675@localhost:5432/database_webapp"
+    "mysql+pymysql://root:truong675@localhost:3307/TaskFlow"
 
 engine = create_engine(DATABASE_URL)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
