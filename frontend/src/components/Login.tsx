@@ -4,10 +4,15 @@ import { Button } from "./ui/button";
 import { FolderKanban } from "lucide-react";
 
 interface LoginProps {
-  onLogin: (user: {
+  onLogin: (User: {
     name: string;
     email: string;
-    avatar: string;
+    avatar?: string;
+    phone?: string;
+    location?: string;
+    jobTitle?: string;
+    bio?: string;
+    joinDate?: string;
   }) => void;
 }
 
@@ -22,9 +27,8 @@ export default function Login({ onLogin }: LoginProps) {
 
       const response = await fetch("http://localhost:8000/auth/login", {
         method: "POST",
-        headers: {
-          Authorization: authHeader,
-        },
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: email, password }),
       });
 
       if (!response.ok) throw new Error("Invalid email or password");
@@ -35,8 +39,6 @@ export default function Login({ onLogin }: LoginProps) {
       onLogin({
         name: data.username, // frontend requires name
         email: data.email,
-        avatar:
-          "https://fptshop.com.vn/tin-tuc/thu-thuat/cheems-meme-170773",
       });
     } catch (err: any) {
       setError(err.message);
@@ -53,8 +55,8 @@ export default function Login({ onLogin }: LoginProps) {
           <h1 className="mb-2">Welcome to TaskFlow</h1>
           <p className="text-gray-600">
             Manage your projects and tasks efficiently
-            Email Address: alice@example.com
-            password: pass123
+            Email Address: admin@taskflow.com
+            password: admin123
           </p>
         </div>
 
@@ -96,7 +98,6 @@ export default function Login({ onLogin }: LoginProps) {
           <Button
             onClick={handleEmailPasswordLogin}
             className="w-full bg-blue-600 hover:bg-blue-700 text-white"
-            size="lg"
           >
             Log In
           </Button>

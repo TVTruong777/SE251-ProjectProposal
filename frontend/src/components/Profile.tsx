@@ -22,12 +22,13 @@ import {
   Save,
   X,
 } from "lucide-react";
-import { useState } from "react";
+import {useEffect, useState} from "react";
 
 interface User {
+  id: number;
   name: string;
   email: string;
-  avatar: string;
+  avatar?: string;
   phone?: string;
   location?: string;
   jobTitle?: string;
@@ -52,16 +53,43 @@ export default function Profile({
     projectUpdates: true,
     weeklyDigest: false,
   });
+  const[selectedUser, setUser] = useState<User | null>(null);
 
   const handleSave = () => {
     onUpdateUser(editedUser);
     setIsEditing(false);
   };
 
-  const handleCancel = () => {
-    setEditedUser(user);
-    setIsEditing(false);
+  const fetchUsers = async (id: number) => {
+    try {
+      const response = await fetch(`http://localhost:8000/user/${id}`);
+      if (!response.ok) throw new Error("Failed to fetch user");
+      const data: User = await response.json();
+      setUser(data);
+    } catch (error) {
+      console.error('Error fetching user:', error);
+    }
   };
+
+  const handleCancel = () => {
+    if (selectedUser) setEditedUser(selectedUser);
+      setIsEditing(false);
+    };
+
+
+  useEffect(() => {
+    if (user.id) {
+      fetchUsers(user.id);
+    }
+  }, [user.id]);
+
+
+  useEffect(() => {
+    if (selectedUser) {
+      setEditedUser(selectedUser);
+    }
+  }, [selectedUser]);
+
 
   const stats = [
     {
@@ -184,7 +212,7 @@ export default function Profile({
           <div className="relative">
             <Avatar className="w-24 h-24">
               <img
-                src={editedUser.avatar}
+                src={editedUser.avatar || "https://placehold.co/200"}
                 alt={editedUser.name}
                 className="object-cover"
               />
@@ -305,10 +333,10 @@ export default function Profile({
               {isEditing ? (
                 <Input
                   id="jobTitle"
-                  value={editedUser.jobTitle || ""}
+                  value={editedUser?.jobTitle || ""}
                   onChange={(e) =>
                     setEditedUser({
-                      ...editedUser,
+                      ...editedUser!,
                       jobTitle: e.target.value,
                     })
                   }
@@ -317,20 +345,21 @@ export default function Profile({
                 />
               ) : (
                 <p className="text-gray-900 mt-1">
-                  {user.jobTitle || "Student"}
+                  {selectedUser?.jobTitle || "Student"}
                 </p>
               )}
             </div>
+
             <div>
               <Label htmlFor="phone">Phone Number</Label>
               {isEditing ? (
                 <Input
                   id="phone"
                   type="tel"
-                  value={editedUser.phone || ""}
+                  value={editedUser?.phone || ""}
                   onChange={(e) =>
                     setEditedUser({
-                      ...editedUser,
+                      ...editedUser!,
                       phone: e.target.value,
                     })
                   }
@@ -339,19 +368,20 @@ export default function Profile({
                 />
               ) : (
                 <p className="text-gray-900 mt-1">
-                  {user.phone || "+84 (981) 436-841"}
+                  {selectedUser?.phone || "+84 (981) 436-841"}
                 </p>
               )}
             </div>
+
             <div>
               <Label htmlFor="location">Location</Label>
               {isEditing ? (
                 <Input
                   id="location"
-                  value={editedUser.location || ""}
+                  value={editedUser?.location || ""}
                   onChange={(e) =>
                     setEditedUser({
-                      ...editedUser,
+                      ...editedUser!,
                       location: e.target.value,
                     })
                   }
@@ -360,19 +390,20 @@ export default function Profile({
                 />
               ) : (
                 <p className="text-gray-900 mt-1">
-                  {user.location || "Ho Chi Minh, VN"}
+                  {selectedUser?.location || "Ho Chi Minh, VN"}
                 </p>
               )}
             </div>
+
             <div>
               <Label htmlFor="bio">Bio</Label>
               {isEditing ? (
                 <Textarea
                   id="bio"
-                  value={editedUser.bio || ""}
+                  value={editedUser?.bio || ""}
                   onChange={(e) =>
                     setEditedUser({
-                      ...editedUser,
+                      ...editedUser!,
                       bio: e.target.value,
                     })
                   }
@@ -381,13 +412,14 @@ export default function Profile({
                 />
               ) : (
                 <p className="text-gray-900 mt-1">
-                  {user.bio ||
+                  {selectedUser?.bio ||
                     "Computer Science Student at Ho Chi Minh City University of Technology."}
                 </p>
               )}
             </div>
           </div>
         </Card>
+
 
         {/* Achievements */}
         <Card className="p-6">
