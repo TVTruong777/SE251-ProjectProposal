@@ -428,79 +428,6 @@ export default function Chat({ projectId, projectName, members, currentUserId, o
 
   return (
     <div className="flex h-[600px] bg-white rounded-lg shadow-lg overflow-hidden">
-      {/* Sidebar - Members List */}
-      <div className="w-64 border-r border-gray-200 flex flex-col">
-        <div className="p-4 border-b border-gray-200">
-          <div className="flex items-center gap-2 mb-2">
-            <Users className="w-5 h-5 text-gray-600" />
-            <h3 className="text-gray-900">Team Members</h3>
-          </div>
-          <p className="text-xs text-gray-600">{projectName}</p>
-        </div>
-        
-        <div className="flex-1 overflow-hidden">
-          <div className="h-full overflow-y-auto chat-scrollbar">
-            <div className="p-3">
-            {/* Online Members */}
-            {onlineMembers.length > 0 && (
-              <div className="mb-4">
-                <p className="text-xs text-gray-500 mb-2 px-2">ONLINE — {onlineMembers.length}</p>
-                <div className="space-y-1">
-                  {onlineMembers.map((member) => (
-                    <div
-                      key={member.id}
-                      className="flex items-center gap-3 p-2 rounded-lg hover:bg-gray-50 transition-colors cursor-pointer"
-                    >
-                      <div className="relative">
-                        <Avatar className="w-9 h-9">
-                          <AvatarFallback className={`text-white text-xs ${member.color}`}>
-                            {member.initials}
-                          </AvatarFallback>
-                        </Avatar>
-                        <Circle className="w-3 h-3 absolute bottom-0 right-0 fill-green-500 text-green-500" />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm text-gray-900 truncate">{member.name}</p>
-                        <p className="text-xs text-gray-500 truncate">{member.role}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-            
-            {/* Offline Members */}
-            {offlineMembers.length > 0 && (
-              <div>
-                <p className="text-xs text-gray-500 mb-2 px-2">OFFLINE — {offlineMembers.length}</p>
-                <div className="space-y-1">
-                  {offlineMembers.map((member) => (
-                    <div
-                      key={member.id}
-                      className="flex items-center gap-3 p-2 rounded-lg hover:bg-gray-50 transition-colors cursor-pointer opacity-60"
-                    >
-                      <div className="relative">
-                        <Avatar className="w-9 h-9">
-                          <AvatarFallback className={`text-white text-xs ${member.color}`}>
-                            {member.initials}
-                          </AvatarFallback>
-                        </Avatar>
-                        <Circle className="w-3 h-3 absolute bottom-0 right-0 fill-gray-400 text-gray-400" />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm text-gray-900 truncate">{member.name}</p>
-                        <p className="text-xs text-gray-500 truncate">{member.role}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-            </div>
-          </div>
-        </div>
-      </div>
-
       {/* Main Chat Area */}
       <div className="flex-1 flex flex-col">
         {/* Header */}
@@ -523,7 +450,7 @@ export default function Chat({ projectId, projectName, members, currentUserId, o
 
         {/* Messages */}
         <div className="flex-1 overflow-hidden relative">
-          <div 
+          <div
             ref={messagesContainerRef}
             onScroll={handleScroll}
             className="absolute inset-0 overflow-y-auto p-4 chat-scrollbar"
@@ -537,13 +464,13 @@ export default function Chat({ projectId, projectName, members, currentUserId, o
                   <span className="text-xs text-gray-500 font-medium">{date}</span>
                   <Separator className="flex-1" />
                 </div>
-                
+
                 {/* Messages for this date */}
                 <div className="space-y-4">
                   {msgs.map((message, index) => {
                     const isCurrentUser = message.senderId === currentUserId;
                     const showAvatar = index === 0 || msgs[index - 1].senderId !== message.senderId;
-                    
+
                     return (
                       <div
                         key={message.id}
@@ -561,7 +488,7 @@ export default function Chat({ projectId, projectName, members, currentUserId, o
                             <div className="w-8 h-8" />
                           )}
                         </div>
-                        
+
                         {/* Message Content */}
                         <div className={`flex flex-col gap-1 max-w-[70%] ${isCurrentUser ? 'items-end' : 'items-start'}`}>
                           {showAvatar && (
@@ -586,7 +513,7 @@ export default function Chat({ projectId, projectName, members, currentUserId, o
                 </div>
               </div>
             ))}
-            
+
             {/* Typing Indicator */}
             {isTyping && typingUser && (
               <div className="flex gap-3 items-center">
@@ -605,11 +532,11 @@ export default function Chat({ projectId, projectName, members, currentUserId, o
                 <span className="text-xs text-gray-500">{typingUser} is typing...</span>
               </div>
             )}
-            
+
               <div ref={messagesEndRef} />
             </div>
           </div>
-          
+
           {/* Scroll to Bottom Button */}
           {showScrollButton && (
             <button
