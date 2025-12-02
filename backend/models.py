@@ -75,8 +75,8 @@ class User(Base):
 
     # Relationships
     created_projects = relationship("Project", back_populates="creator")
-    assigned_tasks = relationship("Task", foreign_keys="Task.assignee_id")
-    given_tasks = relationship("Task", foreign_keys="Task.assigned_by")
+    assigned_tasks = relationship("Task", foreign_keys="Task.assignee_id", back_populates="assignee")
+    given_tasks = relationship("Task", foreign_keys="Task.assigned_by", back_populates="assigner")
     attachments = relationship("Attachment", back_populates="uploader")
     notifications = relationship("Notification", back_populates="user")
     messages = relationship("Message", back_populates="sender")
@@ -154,8 +154,8 @@ class Task(Base):
     # Relationships
     project = relationship("Project", back_populates="tasks")
     submission = relationship("Submission", back_populates="task", uselist=False)
-    assignee = relationship("User", foreign_keys=[assignee_id])
-    assigner = relationship("User", foreign_keys=[assigned_by])
+    assignee = relationship("User", foreign_keys=[assignee_id], back_populates="assigned_tasks")
+    assigner = relationship("User", foreign_keys=[assigned_by], back_populates="given_tasks")
     notifications = relationship("Notification", back_populates="related_task")
 
 # ====================================================================
