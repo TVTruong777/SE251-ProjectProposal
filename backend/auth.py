@@ -1,13 +1,16 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
+from fastapi.responses import JSONResponse
 import secrets
+from secrets import token_urlsafe
 from databases import get_db
 from sqlalchemy.orm import Session
 
 from models import User
 
-router = APIRouter(prefix="/auth", tags=["Authentication"])
+router = APIRouter(prefix="/api/auth", tags=["Authentication"])
 security = HTTPBasic()
+ACTIVE_SESSIONS = {}
 
 from pydantic import BaseModel
 
@@ -15,9 +18,18 @@ class LoginDto(BaseModel):
     username: str  # or email
     password: str
 
+
+def store_session_data(user_id: int):
+    """Generates a Session ID and stores it linked to the user_id."""
+    session_id = token_urlsafe(32)
+    # Store the mapping: Session ID -> User ID
+    ACTIVE_SESSIONS[session_id] = user_id
+    return session_id
+
+
 @router.post("/login")
 def login(credentials: LoginDto, db: Session = Depends(get_db)):
-    # Find user by email
+    # 1. AUTHENTICATION (Your existing logic)
     user = db.query(User).filter(User.email == credentials.username).first()
 
     if not user or not secrets.compare_digest(user.password, credentials.password):
@@ -26,17 +38,33 @@ def login(credentials: LoginDto, db: Session = Depends(get_db)):
             detail="Invalid email or password.",
         )
 
-    # Return all fields frontend expects
-    return {
-        "username": user.full_name,
-        "email": user.email,
-        "avatar": user.avatar_url or "https://placehold.co/200",
-        "phone": user.phone or "",
-        "location": user.location or "",
-        "jobTitle": user.job_title or "",
-        "bio": user.bio or "",
-        "joinDate": user.join_date.isoformat() if user.join_date else None,
-    }
+    # 2. SESSION CREATION (The necessary "storing" function)
+    session_id = store_session_data(user.user_id)
+
+    # 3. RESPONSE AND SECURE COOKIE
+    # We must use a JSONResponse object to set the cookie header
+    response = JSONResponse(
+        content={
+            "message": "Login successful",
+            # Optionally return some basic user data for immediate display
+            "username": user.full_name,
+            "email": user.email,
+            "user_id": user.user_id,  # Less secure to return, but useful for frontend state
+        }
+    )
+
+    # Set the Session ID in a secure cookie (crucial for security)
+    response.set_cookie(
+        key="session_id",
+        value=session_id,
+        httponly=True,  # Prevents JS access
+        secure=False,  # Set to True if you are running over HTTPS
+        samesite='Lax',
+        path="/",
+        domain='localhost'
+    )
+
+    return response
 
 @router.post("/logout")
 def logout():

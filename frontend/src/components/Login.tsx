@@ -5,14 +5,14 @@ import { FolderKanban } from "lucide-react";
 
 interface LoginProps {
   onLogin: (User: {
-    name: string;
+    full_name: string;
     email: string;
-    avatar?: string;
+    avatar_url?: string;
     phone?: string;
     location?: string;
-    jobTitle?: string;
+    job_title?: string;
     bio?: string;
-    joinDate?: string;
+    join_date?: string;
   }) => void;
 }
 
@@ -23,9 +23,8 @@ export default function Login({ onLogin }: LoginProps) {
 
   const handleEmailPasswordLogin = async () => {
     try {
-      const authHeader = "Basic " + btoa(`${email}:${password}`);
 
-      const response = await fetch("http://localhost:8000/auth/login", {
+      const response = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ username: email, password }),
@@ -36,8 +35,10 @@ export default function Login({ onLogin }: LoginProps) {
       const data = await response.json();
 
       // backend returns: message, email, username
+      localStorage.setItem('userEmail', data.email);
+      localStorage.setItem('userName', data.username);
       onLogin({
-        name: data.username, // frontend requires name
+        full_name: data.username, // frontend requires name
         email: data.email,
       });
     } catch (err: any) {

@@ -1,14 +1,15 @@
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import Cookie, APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
 
+from auth import ACTIVE_SESSIONS
 from databases import get_db
 from sqlalchemy.orm import Session
 
 from models import User
 
-router = APIRouter(prefix="/user", tags=["User"])
+router = APIRouter(prefix="/api/user", tags=["User"])
 
 class UserUpdate(BaseModel):
     email: Optional[str] = None
@@ -19,17 +20,35 @@ class UserUpdate(BaseModel):
     location: Optional[str] = None
     bio: Optional[str] = None
 
-@router.get("/{id}")
-def get_user_info(id: int, db: Session = Depends(get_db)):
-    user = db.query(User).filter(User.user_id == id).first()
+
+def get_current_user_id(session_id: str = Cookie(None)):
+    """Validates the session ID and returns the associated user_id."""
+
+    if session_id is None:
+        # If no cookie is present, the user is not logged in
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Not logged in. Session ID missing.")
+
+    user_id = ACTIVE_SESSIONS.get(session_id)
+
+    if user_id is None:
+        # If the Session ID is present but not in our active list (e.g., expired, invalid)
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired session.")
+
+    return user_id  # Returns the verified integer user ID
+
+@router.get("/me")  # Use /me instead of /{id} for the current user
+def get_user_info(current_user_id: int = Depends(get_current_user_id), db: Session = Depends(get_db)):
+    # The 'current_user_id' comes from the validated session/token, not the URL
+    user = db.query(User).filter(User.user_id == current_user_id).first()
     if not user:
+        # This check is mostly for robustness, as the user ID should exist if the token is valid
         raise HTTPException(status_code=404, detail="User not found")
 
     return user
 
-@router.put("/{id}")
-def update_user_info(id: int, user_info: UserUpdate, db: Session = Depends(get_db)):
-    user_db = db.query(User).filter(User.user_id == id).first()
+@router.put("/me")
+def update_user_info(user_info: UserUpdate, db: Session = Depends(get_db), current_user_id: int = Depends(get_current_user_id)):
+    user_db = db.query(User).filter(User.user_id == current_user_id).first()
     if not user_db:
         raise HTTPException(status_code=404, detail="User not found")
 

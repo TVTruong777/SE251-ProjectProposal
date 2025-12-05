@@ -56,5 +56,9 @@
     server: {
       port: 3000,
       open: true,
+      proxy: {
+        // Any request starting with /api will be forwarded to the backend
+        '/api': 'http://localhost:8000',
+      }
     },
   });

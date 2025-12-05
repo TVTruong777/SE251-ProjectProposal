@@ -25,71 +25,130 @@ import {
 import {useEffect, useState} from "react";
 
 interface User {
-  id: number;
-  name: string;
-  email: string;
-  avatar?: string;
+  user_id: number;
+  email: string,
+  full_name: string;
+  avatar_url?: string;
   phone?: string;
   location?: string;
-  jobTitle?: string;
+  job_title?: string;
   bio?: string;
-  joinDate?: string;
+  join_date?: string;
 }
 
 interface ProfileProps {
-  user: User;
   onUpdateUser: (user: User) => void;
 }
 
-export default function Profile({
-  user,
-  onUpdateUser,
-}: ProfileProps) {
-  const [isEditing, setIsEditing] = useState(false);
-  const [editedUser, setEditedUser] = useState(user);
+export default function Profile({onUpdateUser }: ProfileProps) {
   const [notifications, setNotifications] = useState({
     email: true,
     taskReminders: true,
     projectUpdates: true,
     weeklyDigest: false,
   });
-  const[selectedUser, setUser] = useState<User | null>(null);
+  const [currentUserData, setCurrentUserData] = useState<User | null>(null);
+  const [isEditing, setIsEditing] = useState(false);
+  const [editedUser, setEditedUser] = useState<User | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  const handleSave = () => {
-    onUpdateUser(editedUser);
-    setIsEditing(false);
-  };
+  // --- 1. Fetch User Data on Component Mount ---
+  useEffect(() => {
+    const fetchUserProfile = async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const response = await fetch("/api/user/me", {
+            method: "GET",
+            credentials: "include" // <--- Necessary for sending cookies across different ports
+        });
 
-  const fetchUsers = async (id: number) => {
+        if (!response.ok) {
+          // If the cookie is expired or missing, the backend returns 401 Unauthorized
+          throw new Error("Session expired or unauthorized. Please log in again.");
+        }
+
+        const data: User = await response.json();
+
+        // 2. Set the fetched data as the main state
+        setCurrentUserData(data);
+        setEditedUser(data); // Also set the editable version
+
+      } catch (err: any) {
+        setError(err.message);
+        // Clear data if the fetch fails (forces re-login or shows error)
+        setCurrentUserData(null);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchUserProfile();
+  }, []); // Run only once on component mount
+
+  const handleSave = async () => {
+    if (!editedUser) return; // Guard clause
+
+    setLoading(true); // Start loading state for the save operation
+    setError(null);
+
     try {
-      const response = await fetch(`http://localhost:8000/user/${id}`);
-      if (!response.ok) throw new Error("Failed to fetch user");
-      const data: User = await response.json();
-      setUser(data);
-    } catch (error) {
-      console.error('Error fetching user:', error);
+      const response = await fetch("/api/user/me", { // Assuming this is your update endpoint
+        method: "PUT", // Use PATCH for partial updates (recommended)
+        headers: {
+          "Content-Type": "application/json",
+        },
+        // Send the edited user data in the request body
+        body: JSON.stringify(editedUser),
+        credentials: "include"
+      });
+
+      if (!response.ok) {
+        // Handle different error statuses from the backend (e.g., 400 Bad Request, 500 Server Error)
+        const errorData = await response.json();
+        throw new Error(errorData.message || `Failed to save profile with status: ${response.status}`);
+      }
+
+      const updatedData: User = await response.json();
+
+      // 1. Update the main state with the data returned from the server
+      setCurrentUserData(updatedData);
+      setEditedUser(updatedData); // Reset the editable state to the new saved data
+
+      // 2. Optionally call the parent update function if needed
+      // onUpdateUser(updatedData);
+
+      setIsEditing(false); // Exit editing mode
+
+    } catch (err: any) {
+      console.error("Save Error:", err);
+      setError(err.message || "An unknown error occurred while saving.");
+      // Do not exit editing mode or reset data on error, so the user can try again
+    } finally {
+      setLoading(false); // End loading state
     }
   };
 
   const handleCancel = () => {
-    if (selectedUser) setEditedUser(selectedUser);
+    // Reset the edited state back to the currently fetched data
+    if (currentUserData) setEditedUser(currentUserData);
       setIsEditing(false);
     };
 
+  // --- Rendering ---
+  if (loading) {
+    return <div>Loading profile...</div>;
+  }
 
-  useEffect(() => {
-    if (user.id) {
-      fetchUsers(user.id);
-    }
-  }, [user.id]);
+  if (error) {
+    return <div>Error: {error}</div>;
+  }
 
-
-  useEffect(() => {
-    if (selectedUser) {
-      setEditedUser(selectedUser);
-    }
-  }, [selectedUser]);
-
+  if (!currentUserData) {
+    // Should be caught by error, but good for safety
+    return <div>No user data found.</div>;
+  }
 
   const stats = [
     {
@@ -212,12 +271,12 @@ export default function Profile({
           <div className="relative">
             <Avatar className="w-24 h-24">
               <img
-                src={editedUser.avatar || "https://placehold.co/200"}
-                alt={editedUser.name}
+                src={editedUser.avatar_url || "https://placehold.co/200"}
+                alt={editedUser.full_name}
                 className="object-cover"
               />
               <AvatarFallback className="text-2xl bg-gradient-to-br from-blue-500 to-purple-600 text-white">
-                {editedUser.name
+                {editedUser.full_name
                   .split(" ")
                   .map((n) => n[0])
                   .join("")}
@@ -234,10 +293,10 @@ export default function Profile({
               <div className="space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <Label htmlFor="name">Full Name</Label>
+                    <Label htmlFor="full_name">Full Name</Label>
                     <Input
                       id="name"
-                      value={editedUser.name}
+                      value={editedUser.full_name}
                       onChange={(e) =>
                         setEditedUser({
                           ...editedUser,
@@ -266,21 +325,21 @@ export default function Profile({
               </div>
             ) : (
               <div>
-                <h3>{user.name}</h3>
+                <h3>{currentUserData.full_name}</h3>
                 <p className="text-gray-600 mt-1">
-                  {user.jobTitle || "Product Manager"}
+                  {currentUserData.job_title || "Product Manager"}
                 </p>
                 <div className="flex flex-wrap items-center gap-4 mt-3 text-sm text-gray-600">
                   <div className="flex items-center gap-1">
                     <Mail className="w-4 h-4" />
-                    <span>{user.email}</span>
+                    <span>{currentUserData.email}</span>
                   </div>
-                  {user.location && (
+                  {currentUserData.location && (
                     <>
                       <span>•</span>
                       <div className="flex items-center gap-1">
                         <MapPin className="w-4 h-4" />
-                        <span>{user.location}</span>
+                        <span>{currentUserData.location}</span>
                       </div>
                     </>
                   )}
@@ -288,7 +347,7 @@ export default function Profile({
                   <div className="flex items-center gap-1">
                     <Calendar className="w-4 h-4" />
                     <span>
-                      Joined {user.joinDate || "Jan 2024"}
+                      Joined {currentUserData.join_date || "Jan 2024"}
                     </span>
                   </div>
                 </div>
@@ -329,11 +388,11 @@ export default function Profile({
           <h3 className="mb-4">Personal Information</h3>
           <div className="space-y-4">
             <div>
-              <Label htmlFor="jobTitle">Job Title</Label>
+              <Label htmlFor="job_title">Job Title</Label>
               {isEditing ? (
                 <Input
                   id="jobTitle"
-                  value={editedUser?.jobTitle || ""}
+                  value={editedUser?.job_title || ""}
                   onChange={(e) =>
                     setEditedUser({
                       ...editedUser!,
@@ -345,7 +404,7 @@ export default function Profile({
                 />
               ) : (
                 <p className="text-gray-900 mt-1">
-                  {selectedUser?.jobTitle || "Student"}
+                  {currentUserData.job_title || "Student"}
                 </p>
               )}
             </div>
@@ -368,7 +427,7 @@ export default function Profile({
                 />
               ) : (
                 <p className="text-gray-900 mt-1">
-                  {selectedUser?.phone || "+84 (981) 436-841"}
+                  {currentUserData.phone || "+84 (981) 436-841"}
                 </p>
               )}
             </div>
@@ -390,7 +449,7 @@ export default function Profile({
                 />
               ) : (
                 <p className="text-gray-900 mt-1">
-                  {selectedUser?.location || "Ho Chi Minh, VN"}
+                  {currentUserData.location || "Ho Chi Minh, VN"}
                 </p>
               )}
             </div>
@@ -412,7 +471,7 @@ export default function Profile({
                 />
               ) : (
                 <p className="text-gray-900 mt-1">
-                  {selectedUser?.bio ||
+                  {currentUserData.bio ||
                     "Computer Science Student at Ho Chi Minh City University of Technology."}
                 </p>
               )}
@@ -478,13 +537,13 @@ export default function Profile({
               </p>
             </div>
             <Switch
-              checked={notifications.email}
-              onCheckedChange={(checked) =>
-                setNotifications({
-                  ...notifications,
-                  email: checked,
-                })
-              }
+              // checked={notifications.email}
+              // onCheckedChange={(checked) =>
+              //   setNotifications({
+              //     ...notifications,
+              //     email: checked,
+              //   })
+              // }
             />
           </div>
           <Separator />
@@ -496,13 +555,13 @@ export default function Profile({
               </p>
             </div>
             <Switch
-              checked={notifications.taskReminders}
-              onCheckedChange={(checked) =>
-                setNotifications({
-                  ...notifications,
-                  taskReminders: checked,
-                })
-              }
+              // checked={notifications.taskReminders}
+              // onCheckedChange={(checked) =>
+              //   setNotifications({
+              //     ...notifications,
+              //     taskReminders: checked,
+              //   })
+              // }
             />
           </div>
           <Separator />
@@ -514,13 +573,13 @@ export default function Profile({
               </p>
             </div>
             <Switch
-              checked={notifications.projectUpdates}
-              onCheckedChange={(checked) =>
-                setNotifications({
-                  ...notifications,
-                  projectUpdates: checked,
-                })
-              }
+              // checked={notifications.projectUpdates}
+              // onCheckedChange={(checked) =>
+              //   setNotifications({
+              //     ...notifications,
+              //     projectUpdates: checked,
+              //   })
+              // }
             />
           </div>
           <Separator />
@@ -532,13 +591,13 @@ export default function Profile({
               </p>
             </div>
             <Switch
-              checked={notifications.weeklyDigest}
-              onCheckedChange={(checked) =>
-                setNotifications({
-                  ...notifications,
-                  weeklyDigest: checked,
-                })
-              }
+              // checked={notifications.weeklyDigest}
+              // onCheckedChange={(checked) =>
+              //   setNotifications({
+              //     ...notifications,
+              //     weeklyDigest: checked,
+              //   })
+              // }
             />
           </div>
         </div>
