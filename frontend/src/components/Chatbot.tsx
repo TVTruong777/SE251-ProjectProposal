@@ -4,7 +4,9 @@ import { Input } from './ui/input';
 import { Badge } from './ui/badge';
 import { Avatar, AvatarFallback } from './ui/avatar';
 import { Bot, User, Send, Loader2, FileText, Sparkles, X } from 'lucide-react';
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+
+const WS_URL = 'http://localhost:8000/api/chatbot/ws/chat';
 
 interface Message {
   id: string;
@@ -27,23 +29,108 @@ interface ChatbotProps {
 
 export default function Chatbot({ projectName, projectDescription, attachments, onClose }: ChatbotProps) {
   const [messages, setMessages] = useState<Message[]>([
+    // Initial welcome message (can stay local)
     {
       id: '1',
       role: 'assistant',
-      content: `Hello! I'm your AI assistant for the "${projectName}" project. I can help you understand the project by analyzing its documents and descriptions. Feel free to ask me anything about the project scope, requirements, or deliverables!`,
+      content: `Hello! I'm your AI assistant for the "${projectName}" project. How can I help?`,
       timestamp: new Date().toLocaleTimeString(),
     }
   ]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
+  // Use a ref to hold the WebSocket instance so it persists across renders
+  const ws = useRef<WebSocket | null>(null);
+
   useEffect(() => {
-    // Auto-scroll to bottom when messages change
+    // 1. Initialize Connection
+    ws.current = new WebSocket(WS_URL);
+
+    ws.current.onopen = () => {
+      console.log('WebSocket Connected!');
+      // Optional: Add a system message to the UI
+    };
+
+    ws.current.onclose = () => {
+        console.log('WebSocket Disconnected. Attempting to reconnect...');
+        // In a real app, you might add reconnection logic here
+    };
+
+    ws.current.onerror = (error) => {
+      console.error('WebSocket Error:', error);
+      setIsLoading(false);
+      // Optional: Display an error message to the user
+    };
+
+    // 2. Handle Incoming Messages from the Backend
+    ws.current.onmessage = (event) => {
+      const replyContent = event.data as string;
+
+      setMessages(prev => {
+        // Stop loading state
+        setIsLoading(false);
+
+        // This is a simple implementation assuming the backend sends the full message at once.
+        // If you implement streaming, this logic will need to change (see note below).
+        const assistantMessage: Message = {
+          id: (Date.now() + 1).toString(),
+          role: 'assistant',
+          content: replyContent, // Directly use the received text
+          timestamp: new Date().toLocaleTimeString(),
+          // Note: Sources are not handled here, as your backend doesn't send them yet.
+          // You'd need to modify the backend to send a JSON object if you want structured data.
+        };
+        return [...prev, assistantMessage];
+      });
+    };
+
+    // 3. Cleanup function when the component unmounts
+    return () => {
+      if (ws.current) {
+        ws.current.close();
+      }
+    };
+  }, []);
+
+  useEffect(() => {
     const messagesContainer = document.getElementById('chatbot-messages');
     if (messagesContainer) {
       messagesContainer.scrollTop = messagesContainer.scrollHeight;
     }
   }, [messages]);
+
+  const handleSend = async () => {
+    // Check for connection status
+    if (!input.trim() || isLoading || ws.current?.readyState !== WebSocket.OPEN) {
+        if (ws.current?.readyState !== WebSocket.OPEN) {
+            console.error("WebSocket is not open.");
+        }
+        return;
+    }
+
+    const userMessage: Message = {
+      id: Date.now().toString(),
+      role: 'user',
+      content: input,
+      timestamp: new Date().toLocaleTimeString(),
+    };
+
+    setMessages(prev => [...prev, userMessage]);
+
+    // --- New Live Logic ---
+    try {
+        setIsLoading(true);
+        // Send the user input as a plain text string to the backend
+        ws.current.send(input);
+    } catch (error) {
+        console.error("Failed to send message:", error);
+        setIsLoading(false);
+        // Optional: Revert adding the user message if sending failed immediately
+    }
+    // Clear input after sending
+    setInput('');
+  };
 
   const generateResponse = (userInput: string): { content: string; sources?: string[] } => {
     const lowerInput = userInput.toLowerCase();
@@ -115,35 +202,6 @@ export default function Chatbot({ projectName, projectDescription, attachments, 
     };
   };
 
-  const handleSend = async () => {
-    if (!input.trim() || isLoading) return;
-
-    const userMessage: Message = {
-      id: Date.now().toString(),
-      role: 'user',
-      content: input,
-      timestamp: new Date().toLocaleTimeString(),
-    };
-
-    setMessages(prev => [...prev, userMessage]);
-    setInput('');
-    setIsLoading(true);
-
-    // Simulate AI processing delay
-    setTimeout(() => {
-      const response = generateResponse(input);
-      const assistantMessage: Message = {
-        id: (Date.now() + 1).toString(),
-        role: 'assistant',
-        content: response.content,
-        timestamp: new Date().toLocaleTimeString(),
-        sources: response.sources,
-      };
-
-      setMessages(prev => [...prev, assistantMessage]);
-      setIsLoading(false);
-    }, 1500);
-  };
 
   const quickPrompts = [
     'Summarize this project',
