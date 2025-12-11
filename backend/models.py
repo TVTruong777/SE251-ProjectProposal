@@ -16,7 +16,7 @@ Base = declarative_base()
 
 class ProjectStatus(enum.Enum):
     active = "active"
-    on_hold = "on-hold"
+    on_hold = "on_hold"
     completed = "completed"
 
 class MemberRole(enum.Enum):
@@ -31,14 +31,14 @@ class TaskPriority(enum.Enum):
 
 class TaskStatus(enum.Enum):
     pending = "pending"
-    in_progress = "in-progress"
+    in_progress = "in_progress"
     completed = "completed"
 
 class SubmissionStatus(enum.Enum):
     submitted = "submitted"
     approved = "approved"
     rejected = "rejected"
-    revision_requested = "revision-requested"
+    revision_requested = "revision_requested"
 
 class InvitationStatus(enum.Enum):
     pending = "pending"
@@ -46,7 +46,7 @@ class InvitationStatus(enum.Enum):
     declined = "declined"
 
 class NotificationType(enum.Enum):
-    new_task = "new-task"
+    new_task = "new_task"
     deadline = "deadline"
     invitation = "invitation"
     submission = "submission"

@@ -15,7 +15,7 @@ INSERT INTO User (email, full_name, job_title, phone, location, bio, password) V
 INSERT INTO Project (name, description, status, progress_percent, deadline, created_by) VALUES
 ('Company Website', 'Build new company introduction website', 'active', 45.00, '2025-03-15', 1),
 ('Mobile Application', 'Develop mobile app for iOS and Android', 'active', 20.00, '2025-06-30', 1),
-('CRM System', 'Deploy customer relationship management system', 'on-hold', 60.00, '2025-04-20', 2);
+('CRM System', 'Deploy customer relationship management system', 'on_hold', 60.00, '2025-04-20', 2);
 
 -- Insert project members
 INSERT INTO ProjectMembers (project_id, user_id, role, can_edit, can_delete, can_invite) VALUES
@@ -32,10 +32,10 @@ INSERT INTO ProjectMembers (project_id, user_id, role, can_edit, can_delete, can
 -- Insert sample tasks
 INSERT INTO Task (project_id, title, description, priority, status, due_date, assigned_by, assignee_id) VALUES
 (1, 'Design homepage interface', 'Create mockup and prototype for homepage', 'high', 'completed', '2025-01-15 17:00:00', 1, 4),
-(1, 'Develop backend API', 'Build RESTful API for the system', 'high', 'in-progress', '2025-01-20 17:00:00', 1, 3),
+(1, 'Develop backend API', 'Build RESTful API for the system', 'high', 'in_progress', '2025-01-20 17:00:00', 1, 3),
 (1, 'Write unit tests', 'Write test cases for modules', 'medium', 'pending', '2025-01-25 17:00:00', 2, 3),
 (2, 'Research technology', 'Evaluate React Native vs Flutter', 'high', 'completed', '2024-12-20 17:00:00', 1, 2),
-(2, 'Design database', 'Design database for application', 'high', 'in-progress', '2025-01-10 17:00:00', 1, 3),
+(2, 'Design database', 'Design database for application', 'high', 'in_progress', '2025-01-10 17:00:00', 1, 3),
 (3, 'Analyze requirements', 'Gather and analyze customer requirements', 'medium', 'completed', '2024-12-15 17:00:00', 2, 2);
 
 -- Insert sample submissions
@@ -56,9 +56,9 @@ INSERT INTO Invitation (project_id, invited_by, invited_email, target_role, stat
 
 -- Insert sample notifications
 INSERT INTO Notification (user_id, type, title, message, related_project_id, related_task_id) VALUES
-(3, 'new-task', 'New Task Assigned', 'You have been assigned a new task: Develop backend API', 1, 2),
+(3, 'new_task', 'New Task Assigned', 'You have been assigned a new task: Develop backend API', 1, 2),
 (3, 'deadline', 'Due Soon', 'Task "Develop backend API" is due in 3 days', 1, 2),
-(4, 'new-task', 'New Task Assigned', 'You have been assigned a new task: Design homepage interface', 1, 1),
+(4, 'new_task', 'New Task Assigned', 'You have been assigned a new task: Design homepage interface', 1, 1),
 (1, 'submission', 'New Submission', 'Task "Design homepage interface" has been submitted', NULL, 1);
 
 -- Insert multiple messages with different read statuses

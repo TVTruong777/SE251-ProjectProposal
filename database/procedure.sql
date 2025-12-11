@@ -51,7 +51,7 @@ END$$
 -- Procedure: Update task status and create notification
 CREATE PROCEDURE update_task_status(
     IN p_task_id INT,
-    IN p_new_status ENUM('pending', 'in-progress', 'completed')
+    IN p_new_status ENUM('pending', 'in_progress', 'completed')
 )
 BEGIN
     DECLARE v_assigned_by INT;

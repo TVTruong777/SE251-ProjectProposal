@@ -84,7 +84,7 @@ BEGIN
         INSERT INTO Notification (user_id, type, title, message, related_project_id, related_task_id)
         VALUES (
             NEW.assignee_id,
-            'new-task',
+            'new_task',
             'New Task Assigned',
             CONCAT('You have been assigned a new task: ', NEW.title),
             NEW.project_id,

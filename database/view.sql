@@ -15,7 +15,7 @@ SELECT
     COUNT(DISTINCT pm.user_id) AS total_members,
     COUNT(DISTINCT t.task_id) AS total_tasks,
     COUNT(DISTINCT CASE WHEN t.status = 'completed' THEN t.task_id END) AS completed_tasks,
-    COUNT(DISTINCT CASE WHEN t.status = 'in-progress' THEN t.task_id END) AS inprogress_tasks,
+    COUNT(DISTINCT CASE WHEN t.status = 'in_progress' THEN t.task_id END) AS inprogress_tasks,
     COUNT(DISTINCT CASE WHEN t.status = 'pending' THEN t.task_id END) AS pending_tasks
 FROM Project p
 LEFT JOIN User u ON p.created_by = u.user_id
@@ -58,7 +58,7 @@ SELECT
     COUNT(DISTINCT pm.project_id) AS total_projects,
     COUNT(DISTINCT t.task_id) AS total_tasks_assigned,
     COUNT(DISTINCT CASE WHEN t.status = 'completed' THEN t.task_id END) AS completed_tasks,
-    COUNT(DISTINCT CASE WHEN t.status = 'in-progress' THEN t.task_id END) AS inprogress_tasks,
+    COUNT(DISTINCT CASE WHEN t.status = 'in_progress' THEN t.task_id END) AS inprogress_tasks,
     COUNT(DISTINCT CASE WHEN t.due_date < NOW() AND t.status != 'completed' THEN t.task_id END) AS overdue_tasks
 FROM User u
 LEFT JOIN ProjectMembers pm ON u.user_id = pm.user_id
