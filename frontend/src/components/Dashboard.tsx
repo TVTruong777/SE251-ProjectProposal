@@ -8,7 +8,8 @@ import {
   CheckCircle2,
   X,
 } from "lucide-react";
-import { useState } from "react";
+import React, { useState, useEffect } from 'react';
+import axios from 'axios';
 
 interface Task {
   id: string;
@@ -20,28 +21,49 @@ interface Task {
 }
 
 interface Invitation {
-  id: string;
+  invitation_id: number;
   projectName: string;
   invitedBy: string;
-  invitedAt: string;
+  invitedEmail: string; // Included for completeness, though not displayed
+  status: string;
+  invited_At: string; // Received as ISO string from backend
+  responded_at: string | null;
 }
 
-export default function Dashboard() {
-  const [invitations, setInvitations] = useState<Invitation[]>([
-    {
-      id: "1",
-      projectName: "BTL Giải Tích 2",
-      invitedBy: "Nguyễn Ngọc Kim",
-      invitedAt: "2 hours ago",
-    },
-    {
-      id: "2",
-      projectName: "BachKhoa Hackathon",
-      invitedBy: "Vĩnh Trường",
-      invitedAt: "1 day ago",
-    },
-  ]);
+interface InvitationResponsePayload {
+    status: 'accepted' | 'declined';
+}
 
+const formatTimeAgo = (timestamp: string): string => {
+  const date = new Date(timestamp);
+  const now = new Date();
+  const seconds = Math.floor((now.getTime() - date.getTime()) / 1000);
+
+  let interval = seconds / 31536000; // Years
+
+  if (interval > 1) {
+    return Math.floor(interval) + " years ago";
+  }
+  interval = seconds / 2592000; // Months
+  if (interval > 1) {
+    return Math.floor(interval) + " months ago";
+  }
+  interval = seconds / 86400; // Days
+  if (interval > 1) {
+    return Math.floor(interval) + " days ago";
+  }
+  interval = seconds / 3600; // Hours
+  if (interval > 1) {
+    return Math.floor(interval) + " hours ago";
+  }
+  interval = seconds / 60; // Minutes
+  if (interval > 1) {
+    return Math.floor(interval) + " minutes ago";
+  }
+  return "just now";
+};
+
+export default function Dashboard() {
   const upcomingTasks: Task[] = [
     {
       id: "1",
@@ -69,12 +91,49 @@ export default function Dashboard() {
     },
   ];
 
-  const handleAcceptInvite = (id: string) => {
-    setInvitations(invitations.filter((inv) => inv.id !== id));
+  const [invitations, setInvitations] = useState<Invitation[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  const fetchInvitations = async () => {
+    try {
+      setIsLoading(true);
+      // NOTE: Ensure your API base URL is configured in axios or env variables
+      const response = await axios.get<Invitation[]>('/api/invitation/get_my_invitations');
+      setInvitations(response.data);
+    } catch (error) {
+      console.error("Failed to fetch invitations:", error);
+      // Implement proper error state handling
+    } finally {
+      setIsLoading(false);
+    }
   };
 
-  const handleDeclineInvite = (id: string) => {
-    setInvitations(invitations.filter((inv) => inv.id !== id));
+  useEffect(() => {
+    fetchInvitations();
+  }, []);
+
+  const processInviteResponse = async (id: number, status: 'accepted' | 'declined') => {
+    try {
+      const payload = { status: status };
+
+      // Call the PUT endpoint with the status
+      await axios.put(`/api/invitation/${id}`, payload);
+
+      // On success, update the UI by optimistically removing the invitation
+      setInvitations(prev => prev.filter(inv => inv.invitation_id !== id));
+
+    } catch (error) {
+      console.error(`Failed to ${status} invitation ${id}:`, error);
+      // Important: If the API call fails, you should re-fetch or show an error
+    }
+  };
+
+  const handleAcceptInvite = (id: number) => {
+    processInviteResponse(id, 'accepted');
+  };
+
+  const handleDeclineInvite = (id: number) => {
+    processInviteResponse(id, 'declined');
   };
 
   const getPriorityColor = (priority: string) => {
@@ -91,6 +150,8 @@ export default function Dashboard() {
   };
 
   const getDaysUntilDue = (dueDate: string) => {
+    // This is the original function which is likely not needed now,
+    // but kept here for reference if you are using it elsewhere.
     const today = new Date("2025-11-06");
     const due = new Date(dueDate);
     const diffTime = due.getTime() - today.getTime();
@@ -104,6 +165,14 @@ export default function Dashboard() {
       return `${Math.abs(diffDays)} days overdue`;
     return `In ${diffDays} days`;
   };
+
+  if (isLoading) {
+    return <p>Loading invitations...</p>;
+  }
+
+  const Card = (props: any) => <div className={props.className}>{props.children}</div>;
+  const Badge = (props: any) => <span className={props.className}>{props.children}</span>;
+  const Button = (props: any) => <button {...props}>{props.children}</button>;
 
   return (
     <div className="space-y-6">
@@ -121,32 +190,34 @@ export default function Dashboard() {
           <div className="flex items-center gap-2 mb-4">
             <Users className="w-5 h-5 text-blue-600" />
             <h3>Project Invitations</h3>
-            <Badge variant="secondary">
+            <Badge variant="secondary" className="bg-gray-200 text-gray-800 rounded-full px-2 text-xs">
               {invitations.length}
             </Badge>
           </div>
           <div className="space-y-3">
             {invitations.map((invitation) => (
               <div
-                key={invitation.id}
+                key={invitation.invitation_id}
                 className="flex items-center justify-between p-4 bg-blue-50 rounded-lg border border-blue-100"
               >
                 <div className="flex-1">
-                  <p className="text-gray-900">
+                  {/* PROJECT NAME */}
+                  <p className="text-gray-900 font-semibold">
                     {invitation.projectName}
                   </p>
+                  {/* INVITER AND TIME AGO */}
                   <p className="text-gray-600 text-sm mt-1">
                     Invited by {invitation.invitedBy} •{" "}
-                    {invitation.invitedAt}
+                    {formatTimeAgo(invitation.invited_At)} {/* Using the new utility */}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
                   <Button
                     size="sm"
                     onClick={() =>
-                      handleAcceptInvite(invitation.id)
+                      handleAcceptInvite(invitation.invitation_id)
                     }
-                    className="bg-blue-600 hover:bg-blue-700"
+                    className="flex items-center px-3 py-1.5 text-white bg-blue-600 rounded-md hover:bg-blue-700 transition-colors"
                   >
                     <CheckCircle2 className="w-4 h-4 mr-1" />
                     Accept
@@ -155,8 +226,9 @@ export default function Dashboard() {
                     size="sm"
                     variant="outline"
                     onClick={() =>
-                      handleDeclineInvite(invitation.id)
+                      handleDeclineInvite(invitation.invitation_id)
                     }
+                    className="flex items-center px-3 py-1.5 border border-gray-300 rounded-md hover:bg-gray-50 transition-colors"
                   >
                     <X className="w-4 h-4 mr-1" />
                     Decline
