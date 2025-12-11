@@ -81,3 +81,26 @@ BEGIN
 END$$
 
 DELIMITER ;
+
+DELIMITER $$
+
+CREATE PROCEDURE GetProjectsUserIsMemberNotCreator(IN p_user_id INT)
+BEGIN
+    SELECT
+        P.project_id,
+        P.name,
+        P.description,
+        P.status,
+        P.progress_percent,
+        P.deadline,
+        P.created_by,
+        PM.role,
+        PM.joined_at
+    FROM Project AS P
+    INNER JOIN ProjectMembers AS PM
+        ON P.project_id = PM.project_id
+    WHERE PM.user_id = p_user_id
+      AND P.created_by <> p_user_id;
+END$$
+
+DELIMITER ;

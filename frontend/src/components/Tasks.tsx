@@ -29,7 +29,9 @@ import {
   CheckCircle2,
   XCircle,
 } from "lucide-react";
-import { useState } from "react";
+import { useState, useEffect, useMemo } from "react";
+
+const BASE_URL = "/api/task/project_list_with_tasks";
 
 interface Submission {
   id: string;
@@ -49,210 +51,137 @@ interface Submission {
   feedback?: string;
 }
 
-interface Task {
-  id: string;
+interface BackendTask {
+  task_id: number; // Use number as id in backend is likely an integer
   title: string;
   description: string;
-  project: string;
-  projectId: string;
-  dueDate: string;
+  assignee_id: number; // You should probably keep this for context
+  assigned_by: string;
+  status: "pending" | "in_progress" | "completed";
   priority: "high" | "medium" | "low";
-  status: "pending" | "in-progress" | "completed";
-  assignedBy: string;
-  submission?: Submission;
+  due_date: string;
+}
+
+// 2. Interface for the Project as returned by the Backend
+interface ProjectWithTasks {
+  project_id: number;
+  name: string;
+  description: string;
+  status: string; // e.g., "active", "completed"
+  progress_percent: number;
+  deadline: string;
+  created_by: number; // Assuming user ID
+  role: string;
+  joined_at: string;
+  tasks: BackendTask[]; // List of tasks assigned to the current user in this project
+}
+
+// 3. Interface for the Task used in your Component (modified for structure)
+// We will map the Backend structure into this structure.
+interface FrontendTask {
+  task_id: string; // Keep as string for key purposes if you prefer
+  title: string;
+  description: string;
+  project: string; // Project name
+  projectId: string; // Project ID
+  priority: "high" | "medium" | "low"; // You'll need to map a field to this
+  status: "pending" | "in_progress" | "completed"; // You'll need to map a field to this
+  assignedBy: string; // You'll need to fetch/map the name of the assignee
+  submission?: Submission; // Keep if you use it
+  due_date: string;
 }
 
 export default function Tasks() {
-  const [selectedProject, setSelectedProject] =
-    useState<string>("all");
-  const [selectedStatus, setSelectedStatus] =
-    useState<string>("all");
-  const [selectedTask, setSelectedTask] = useState<Task | null>(
-    null,
-  );
+  const [selectedProject, setSelectedProject] = useState<string>("all");
+  const [selectedStatus, setSelectedStatus] = useState<string>("all");
+  const [selectedTask, setSelectedTask] = useState<FrontendTask | null>(null);
+
+  // New state for storing the fetched raw data
+  const [projectData, setProjectData] = useState<ProjectWithTasks[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string | null>(null);
   const [isSubmissionDialogOpen, setIsSubmissionDialogOpen] =
     useState(false);
   const [submissionComment, setSubmissionComment] =
     useState("");
 
-  const tasks: Task[] = [
-    {
-      id: "1",
-      title: "Hoàn thành code Matlab",
-      description: "Hoàn thành code phần 1,2,3",
-      project: "BTL Giải Tích 2",
-      projectId: "1",
-      dueDate: "2025-11-07",
-      priority: "high",
-      status: "in-progress",
-      assignedBy: "John Doe",
-      submission: {
-        id: "s1",
-        submittedAt: "2025-11-06 14:30",
-        status: "submitted",
-        comment: "Reviewed all mockups and added annotations",
-        files: [
-          {
-            id: "f1",
-            name: "Design_Review.pdf",
-            size: "2.1 MB",
-            type: "pdf",
-          },
-          {
-            id: "f2",
-            name: "Feedback_Notes.docx",
-            size: "450 KB",
-            type: "doc",
-          },
-        ],
-      },
-    },
-    {
-      id: "2",
-      title: "Nghiên cứu thuật toán 36",
-      description: "Nghiên cứu thuật toán thứ 36 về sorting",
-      project: "BachKhoa Hackathon",
-      projectId: "3",
-      dueDate: "2025-11-08",
-      priority: "medium",
-      status: "pending",
-      assignedBy: "Emily Chen",
-    },
-    {
-      id: "3",
-      title: "Client presentation prep",
-      description: "Prepare slides and demo for client meeting",
-      project: "Website Redesign",
-      projectId: "1",
-      dueDate: "2025-11-09",
-      priority: "high",
-      status: "in-progress",
-      assignedBy: "John Doe",
-      submission: {
-        id: "s3",
-        submittedAt: "2025-11-05 16:45",
-        status: "approved",
-        comment: "Presentation deck ready for review",
-        files: [
-          {
-            id: "f5",
-            name: "Client_Presentation.pptx",
-            size: "8.3 MB",
-            type: "ppt",
-          },
-        ],
-        feedback:
-          "Great work! Approved for the client meeting.",
-      },
-    },
-    {
-      id: "4",
-      title: "Test mobile responsiveness",
-      description: "Test all pages on various mobile devices",
-      project: "Mobile App Redesign",
-      projectId: "2",
-      dueDate: "2025-11-10",
-      priority: "high",
-      status: "pending",
-      assignedBy: "Sarah Johnson",
-    },
-    {
-      id: "5",
-      title: "Database optimization",
-      description: "Optimize slow queries and add indexes",
-      project: "Backend API v2",
-      projectId: "3",
-      dueDate: "2025-11-12",
-      priority: "medium",
-      status: "pending",
-      assignedBy: "David Lee",
-    },
-    {
-      id: "6",
-      title: "Social media campaign assets",
-      description: "Create graphics for Instagram and Facebook",
-      project: "Marketing Campaign Q4",
-      projectId: "4",
-      dueDate: "2025-11-15",
-      priority: "low",
-      status: "pending",
-      assignedBy: "Mike Chen",
-    },
-    {
-      id: "7",
-      title: "Setup CI/CD pipeline",
-      description: "Configure automated testing and deployment",
-      project: "Backend API v2",
-      projectId: "3",
-      dueDate: "2025-11-11",
-      priority: "high",
-      status: "in-progress",
-      assignedBy: "David Lee",
-      submission: {
-        id: "s7",
-        submittedAt: "2025-11-04 11:20",
-        status: "revision-requested",
-        comment: "Initial CI/CD setup with GitHub Actions",
-        files: [
-          {
-            id: "f7",
-            name: "pipeline-config.yml",
-            size: "12 KB",
-            type: "yml",
-          },
-        ],
-        feedback:
-          "Please add staging environment deployment before production.",
-      },
-    },
-    {
-      id: "8",
-      title: "Data validation rules",
-      description: "Implement validation for user input forms",
-      project: "Data Migration",
-      projectId: "6",
-      dueDate: "2025-11-13",
-      priority: "medium",
-      status: "pending",
-      assignedBy: "Alex Brown",
-    },
-    {
-      id: "9",
-      title: "User acceptance testing",
-      description: "Coordinate UAT with key stakeholders",
-      project: "Website Redesign",
-      projectId: "1",
-      dueDate: "2025-11-14",
-      priority: "medium",
-      status: "pending",
-      assignedBy: "John Doe",
-    },
-    {
-      id: "10",
-      title: "Performance benchmarking",
-      description: "Run load tests and measure response times",
-      project: "Backend API v2",
-      projectId: "3",
-      dueDate: "2025-11-16",
-      priority: "low",
-      status: "completed",
-      assignedBy: "Emily Chen",
-    },
-  ];
+  useEffect(() => {
+    const fetchProjectAndTaskData = async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        // You'll need to handle authentication (e.g., passing a token in headers)
+        const response = await fetch(BASE_URL, { // Assuming this is your update endpoint
+        method: "GET", // Use PATCH for partial updates (recommended)
+        headers: {
+          "Content-Type": "application/json",
+        },
+        credentials: "include"
+      });
 
-  const projects = Array.from(
-    new Set(tasks.map((t) => t.project)),
-  );
+        if (!response.ok) {
+          throw new Error(`HTTP error! status: ${response.status}`);
+        }
 
-  const filteredTasks = tasks.filter((task) => {
-    const projectMatch =
-      selectedProject === "all" ||
-      task.project === selectedProject;
-    const statusMatch =
-      selectedStatus === "all" ||
-      task.status === selectedStatus;
-    return projectMatch && statusMatch;
-  });
+        const data: ProjectWithTasks[] = await response.json();
+        setProjectData(data);
+      } catch (err) {
+        // Cast to Error if not already an Error object
+        const message = err instanceof Error ? err.message : "An unknown error occurred";
+        setError(`Failed to fetch data: ${message}`);
+        console.error("Fetching error:", err);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchProjectAndTaskData();
+  }, []);
+
+  const allFrontendTasks: FrontendTask[] = useMemo(() => {
+    if (projectData.length === 0) return [];
+
+    // Flatten the array of projects (each containing an array of tasks)
+    // into a single array of tasks, and transform the types.
+    return projectData.flatMap(project =>
+      project.tasks.map(task => ({
+        task_id: task.task_id.toString(),
+        title: task.title,
+        description: task.description,
+        project: project.name, // Use project name
+        projectId: project.project_id.toString(), // Use project ID
+        // NOTE: You must ensure 'due_date', 'priority', and 'task_status'
+        // are returned by your backend and match your frontend expected format.
+        priority: task.priority.toLowerCase() as "high" | "medium" | "low", // Ensure type casting
+        status: task.status.toLowerCase() as "pending" | "in_progress" | "completed", // Ensure type casting
+        assignedBy: `${task.assigned_by}`, // Placeholder
+        submission: undefined, // You'll need logic to fetch/map submission data
+        due_date: task.due_date,
+      }))
+    );
+  }, [projectData])
+
+  const projectsForFilter = useMemo(() => {
+    return Array.from(new Set(projectData.map((p) => p.name)));
+  }, [projectData]);
+
+  const filteredTasks = useMemo(() => {
+    return allFrontendTasks.filter((task) => {
+      const projectMatch =
+        selectedProject === "all" || task.project === selectedProject;
+      const statusMatch =
+        selectedStatus === "all" || task.status === selectedStatus;
+      return projectMatch && statusMatch;
+    });
+  }, [allFrontendTasks, selectedProject, selectedStatus]);
+
+  if (loading) {
+    return <div>Loading tasks...</div>;
+  }
+
+  if (error) {
+    return <div style={{ color: "red" }}>Error: {error}</div>;
+  }
 
   const groupedTasks = filteredTasks.reduce(
     (acc, task) => {
@@ -262,7 +191,7 @@ export default function Tasks() {
       acc[task.project].push(task);
       return acc;
     },
-    {} as Record<string, Task[]>,
+    {} as Record<string, FrontendTask[]>,
   );
 
   const getPriorityColor = (priority: string) => {
@@ -282,7 +211,7 @@ export default function Tasks() {
     switch (status) {
       case "completed":
         return "bg-green-100 text-green-700";
-      case "in-progress":
+      case "in_progress":
         return "bg-blue-100 text-blue-700";
       case "pending":
         return "bg-gray-100 text-gray-700";
@@ -343,7 +272,7 @@ export default function Tasks() {
     }
   };
 
-  const handleViewSubmission = (task: Task) => {
+  const handleViewSubmission = (task: FrontendTask) => {
     setSelectedTask(task);
     setIsSubmissionDialogOpen(true);
   };
@@ -381,7 +310,7 @@ export default function Tasks() {
                 <SelectItem value="all">
                   All Projects
                 </SelectItem>
-                {projects.map((project) => (
+                {projectsForFilter.map((project) => (
                   <SelectItem key={project} value={project}>
                     {project}
                   </SelectItem>
@@ -403,7 +332,7 @@ export default function Tasks() {
               <SelectContent>
                 <SelectItem value="all">All Status</SelectItem>
                 <SelectItem value="pending">Pending</SelectItem>
-                <SelectItem value="in-progress">
+                <SelectItem value="in_progress">
                   In Progress
                 </SelectItem>
                 <SelectItem value="completed">
@@ -428,7 +357,7 @@ export default function Tasks() {
           <p className="text-blue-600 mt-1">
             {
               filteredTasks.filter(
-                (t) => t.status === "in-progress",
+                (t) => t.status === "in_progress",
               ).length
             }
           </p>
@@ -458,10 +387,10 @@ export default function Tasks() {
               </div>
               <div className="space-y-3">
                 {projectTasks.map((task) => {
-                  const dueInfo = getDaysUntilDue(task.dueDate);
+                  const dueInfo = getDaysUntilDue(task.due_date);
                   return (
                     <Card
-                      key={task.id}
+                      key={task.task_id}
                       className="p-5 hover:shadow-md transition-shadow"
                     >
                       <div className="flex items-start gap-4">

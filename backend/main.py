@@ -9,6 +9,7 @@ from message import router as message_router
 from projects import router as project_router
 from invitations import router as invitations_router
 from chatbot import router as chatbot_router
+from tasks import router as task_router
 
 
 app = FastAPI()
@@ -27,6 +28,7 @@ app.include_router(message_router)
 app.include_router(project_router)
 app.include_router(invitations_router)
 app.include_router(chatbot_router)
+app.include_router(task_router)
 
 @app.get("/")
 def read_root():
