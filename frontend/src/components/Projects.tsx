@@ -241,253 +241,57 @@ export default function Projects() {
   const [addedNewMembers, setAddedNewMembers] = useState<
     Contact[]
   >([]);
+  const [availableContacts, setAvailableContacts] = useState<
+    Contact[]
+  >([]);
 
-  // Available contacts for selection
-  const availableContacts: Contact[] = [
-    {
-      id: "c1",
-      name: "John Doe",
-      email: "john.doe@example.com",
-      initials: "JD",
-      color: "bg-blue-500",
-    },
-    {
-      id: "c2",
-      name: "Sarah Smith",
-      email: "sarah.smith@example.com",
-      initials: "SS",
-      color: "bg-purple-500",
-    },
-    {
-      id: "c3",
-      name: "Mike Johnson",
-      email: "mike.johnson@example.com",
-      initials: "MJ",
-      color: "bg-green-500",
-    },
-    {
-      id: "c4",
-      name: "Emily Chen",
-      email: "emily.chen@example.com",
-      initials: "EC",
-      color: "bg-orange-500",
-    },
-    {
-      id: "c5",
-      name: "David Lee",
-      email: "david.lee@example.com",
-      initials: "DL",
-      color: "bg-indigo-500",
-    },
-    {
-      id: "c6",
-      name: "Alex Brown",
-      email: "alex.brown@example.com",
-      initials: "AB",
-      color: "bg-pink-500",
-    },
-  ];
+  useEffect(() => {
+  const fetchContacts = async () => {
+      try {
+        const response = await fetch(`${API_BASE_URL}/get_all_contacts`);
 
-  const projects: Project[] = [
-    {
-      id: "1",
-      name: "ĐATH - FrontEnd",
-      description:
-        "Complete overhaul of company website with modern design",
-      progress: 68,
-      status: "active",
-      role: "owner",
-      members: [
-        {
-          id: "1",
-          name: "John Doe",
-          initials: "JD",
-          role: "Designer",
-          completed_tasks: 8,
-          total_assigned_tasks: 10,
-          color: "bg-blue-500",
-        },
-        {
-          id: "2",
-          name: "Sarah Smith",
-          initials: "SS",
-          role: "Developer",
-          completed_tasks: 12,
-          total_assigned_tasks: 15,
-          color: "bg-purple-500",
-        },
-        {
-          id: "3",
-          name: "Mike Johnson",
-          initials: "MJ",
-          role: "Content Writer",
-          completed_tasks: 5,
-          total_assigned_tasks: 8,
-          color: "bg-green-500",
-        },
-      ],
-      tasks: { total: 33, completed: 25 },
-      deadline: "2025-12-15",
-      attachments: [
-        {
-          id: "1",
-          name: "Design_Mockups_v2.pdf",
-          type: "pdf",
-          size: "2.4 MB",
-          uploadedBy: "John Doe",
-          uploadedAt: "2 days ago",
-        },
-        {
-          id: "2",
-          name: "Brand_Guidelines.pdf",
-          type: "pdf",
-          size: "1.8 MB",
-          uploadedBy: "Sarah Smith",
-          uploadedAt: "5 days ago",
-        },
-        {
-          id: "3",
-          name: "Wireframes.fig",
-          type: "other",
-          size: "3.2 MB",
-          uploadedBy: "John Doe",
-          uploadedAt: "1 week ago",
-        },
-      ],
-    },
-    {
-      id: "2",
-      name: "BTL Giải Tích 2",
-      description: "iOS and Android app interface improvements",
-      progress: 45,
-      status: "active",
-      role: "member",
-      tasks: { total: 28, completed: 13 },
-      deadline: "2025-11-30",
-      attachments: [
-        {
-          id: "4",
-          name: "App_Screenshots.zip",
-          type: "other",
-          size: "5.6 MB",
-          uploadedBy: "Sarah Johnson",
-          uploadedAt: "1 day ago",
-        },
-        {
-          id: "5",
-          name: "UI_Spec_Document.docx",
-          type: "doc",
-          size: "890 KB",
-          uploadedBy: "Sarah Johnson",
-          uploadedAt: "3 days ago",
-        },
-      ],
-    },
-    {
-      id: "3",
-      name: "Kế hoạch đi dã ngoại",
-      description: "OISP Camp tại Bảo Lộc",
-      progress: 82,
-      status: "active",
-      role: "owner",
-      members: [
-        {
-          id: "4",
-          name: "Emily Chen",
-          initials: "EC",
-          role: "Backend Dev",
-          completed_tasks: 15,
-          total_assigned_tasks: 18,
-          color: "bg-orange-500",
-        },
-        {
-          id: "5",
-          name: "David Lee",
-          initials: "DL",
-          role: "DevOps",
-          completed_tasks: 10,
-          total_assigned_tasks: 12,
-          color: "bg-indigo-500",
-        },
-      ],
-      tasks: { total: 30, completed: 25 },
-      deadline: "2025-11-20",
-      attachments: [
-        {
-          id: "6",
-          name: "API_Documentation.pdf",
-          type: "pdf",
-          size: "1.2 MB",
-          uploadedBy: "Emily Chen",
-          uploadedAt: "4 hours ago",
-        },
-        {
-          id: "7",
-          name: "Database_Schema.xlsx",
-          type: "spreadsheet",
-          size: "450 KB",
-          uploadedBy: "David Lee",
-          uploadedAt: "2 days ago",
-        },
-        {
-          id: "8",
-          name: "Postman_Collection.json",
-          type: "other",
-          size: "125 KB",
-          uploadedBy: "Emily Chen",
-          uploadedAt: "1 week ago",
-        },
-      ],
-    },
-    {
-      id: "4",
-      name: "BachKhoa Hackathon",
-      description: "Programming contest for HCMUT student",
-      progress: 30,
-      status: "active",
-      role: "member",
-      tasks: { total: 20, completed: 6 },
-      deadline: "2025-12-31",
-      attachments: [
-        {
-          id: "9",
-          name: "Campaign_Strategy.pptx",
-          type: "other",
-          size: "4.1 MB",
-          uploadedBy: "Mike Chen",
-          uploadedAt: "3 days ago",
-        },
-        {
-          id: "10",
-          name: "Budget_Breakdown.xlsx",
-          type: "spreadsheet",
-          size: "680 KB",
-          uploadedBy: "Mike Chen",
-          uploadedAt: "1 week ago",
-        },
-      ],
-    },
-    {
-      id: "6",
-      name: "Data Migration",
-      description: "Migrate legacy data to new system",
-      progress: 55,
-      status: "active",
-      role: "member",
-      tasks: { total: 15, completed: 8 },
-      deadline: "2025-11-15",
-      attachments: [
-        {
-          id: "13",
-          name: "Migration_Plan.docx",
-          type: "doc",
-          size: "1.5 MB",
-          uploadedBy: "Alex Brown",
-          uploadedAt: "4 days ago",
-        },
-      ],
-    },
-  ];
+        if (!response.ok) {
+          throw new Error('Failed to fetch contacts');
+        }
+
+        const backendContacts = await response.json();
+
+        // Map backend response (full_name, email) to frontend interface (name, email, initials, color)
+        const formattedContacts: Contact[] = backendContacts.map((contact: any, index: number) => {
+          // Simple logic to generate initials and a color based on the index/email
+          const initials = contact.full_name
+            ? contact.full_name.split(' ').map((n: string) => n[0]).join('')
+            : contact.email.substring(0, 2).toUpperCase();
+
+          const colors = [
+            "bg-blue-500",
+            "bg-purple-500",
+            "bg-green-500",
+            "bg-orange-500",
+            "bg-indigo-500",
+            "bg-pink-500"
+          ];
+
+          return {
+            // You will need to add 'id' to the User table/response later. For now, use email or index.
+            // Since your backend returns full_name and email, let's use email as a temporary unique ID.
+            id: contact.email,
+            name: contact.full_name,
+            email: contact.email,
+            initials: initials,
+            color: colors[index % colors.length], // Cycle through colors
+          };
+        });
+
+        setAvailableContacts(formattedContacts);
+      } catch (error) {
+        console.error("Error fetching contacts:", error);
+        // Handle UI error display (e.g., set an error state)
+      }
+    };
+
+    fetchContacts();
+  }, []);
 
   const handleProjectClick = async (project: DisplayProject) => {
     setIsLoading(true);
@@ -648,7 +452,7 @@ export default function Projects() {
     );
   };
 
-  const handleCreateProject = () => {
+  const handleCreateProject = async () => {
     if (
       !newProjectName ||
       !newProjectDescription ||
@@ -658,31 +462,58 @@ export default function Projects() {
       return;
     }
 
-    // Here you would typically send this to your backend
-    console.log("Creating new project:", {
+    const selectedMemberEmails = allContacts
+      .filter(contact => selectedContacts.includes(contact.id))
+      .map(contact => contact.email);
+
+    const projectPayload = {
       name: newProjectName,
       description: newProjectDescription,
-      deadline: newProjectDeadline,
-      members: [...selectedContacts],
-    });
+      deadline: newProjectDeadline + "T00:00:00",
+      // Send the list of emails to the updated backend schema
+      selected_member_emails: selectedMemberEmails
+    };
 
-    // Reset form
-    setNewProjectName("");
-    setNewProjectDescription("");
-    setNewProjectDeadline("");
-    setSelectedContacts([]);
-    setAddedNewMembers([]);
-    setIsNewProjectDialogOpen(false);
+    try {
+      const response = await fetch(`${API_BASE_URL}/`, {
+            method: "POST",
+            credentials: "include", // <--- Necessary for sending cookies across different ports
+            headers: {
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify(projectPayload)
+        });
 
-    alert(
-      "Project created successfully! (This is a mock - in production, the project would be saved)",
-    );
+      if (!response.ok) {
+        // Get error message from the backend if available
+        const errorData = await response.json();
+        throw new Error(errorData.detail || 'Failed to create project');
+      }
+
+      const createdProject = await response.json();
+      console.log("Project created successfully:", createdProject);
+
+      // Reset form and close dialog upon success
+      setNewProjectName("");
+      setNewProjectDescription("");
+      setNewProjectDeadline("");
+      setSelectedContacts([]);
+      setAddedNewMembers([]);
+      setIsNewProjectDialogOpen(false);
+
+      alert(`Project '${createdProject.name}' created successfully!`);
+
+    } catch (error) {
+      console.error("Error creating project:", error);
+      alert(`Error: ${error.message}. Please check console.`);
+    }
   };
 
   const allContacts = [
     ...availableContacts,
     ...addedNewMembers,
   ];
+
 
   return (
     <div className="space-y-6">
@@ -1273,7 +1104,10 @@ export default function Projects() {
                   {availableContacts.map((contact) => (
                     <div
                       key={contact.id}
-                      className="flex items-center gap-3 p-2 hover:bg-gray-50 rounded-lg"
+                      // ADDED 'cursor-pointer' class for visual feedback
+                      className="flex items-center gap-3 p-2 hover:bg-gray-50 rounded-lg cursor-pointer"
+                      // 🛑 CRITICAL FIX: Add the onClick handler to the entire row 🛑
+                      onClick={() => handleToggleContact(contact.id)}
                     >
                       <Checkbox
                         id={`contact-${contact.id}`}

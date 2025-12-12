@@ -28,23 +28,6 @@ BEGIN
     END IF;
 END$$
 
--- Trigger: Check can_invite permission before creating invitation
-CREATE TRIGGER check_invite_permission_before_insert
-BEFORE INSERT ON Invitation
-FOR EACH ROW
-BEGIN
-    DECLARE has_permission BOOLEAN;
-
-    SELECT can_invite INTO has_permission
-    FROM ProjectMembers
-    WHERE project_id = NEW.project_id
-      AND user_id = NEW.invited_by;
-
-    IF has_permission IS NULL OR has_permission = FALSE THEN
-        SIGNAL SQLSTATE '45000'
-        SET MESSAGE_TEXT = 'User does not have permission to invite members to this project';
-    END IF;
-END$$
 
 -- Trigger: Automatically update project progress_percent based on tasks
 CREATE TRIGGER update_project_progress_after_task_update
@@ -118,3 +101,26 @@ BEGIN
 END$$
 
 DELIMITER ;
+
+DELIMITER $$
+
+-- Trigger: Check can_invite permission before creating invitation
+CREATE TRIGGER check_invite_permission_before_insert
+BEFORE INSERT ON Invitation
+FOR EACH ROW
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1
+        FROM ProjectMembers
+        WHERE project_id = NEW.project_id
+          AND user_id = NEW.invited_by
+          AND can_invite = TRUE -- Ensures we only check members with permission
+    ) THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'User does not have permission to invite members to this project';
+    END IF;
+END$$
+
+DELIMITER ;
+
+DELIMITER //

@@ -7,8 +7,9 @@ from decimal import Decimal
 from typing import List
 from sqlalchemy.orm import Session
 
+from invitations import InvitationCreate
 from databases import db_dependency
-from models import Project, User, ProjectMembers
+from models import Project, User, ProjectMembers, Invitation
 from users import get_current_user_id, get_user_info
 
 router = APIRouter(prefix="/api/project", tags=["Project"])
@@ -17,6 +18,9 @@ class ProjectCreate(BaseModel):
     name: str
     description: str
     deadline: datetime
+    # New field to capture the selected members from the frontend
+    # Assuming the frontend sends a list of emails for simplicity
+    selected_member_emails: List[str] = []
     created_by: Optional[int] = None
 
 class ProjectMemberCreate(BaseModel):
@@ -36,34 +40,118 @@ class ProjectDetailsResponse(BaseModel):
 def create_project_member(project_member: ProjectMemberCreate, db: db_dependency):
     db_project_member = ProjectMembers(**project_member.dict())
     db.add(db_project_member)
-    db.commit()
-    db.refresh(db_project_member)
 
     return db_project_member
 
+@router.get("/get_user_id_by_email/{email}")
+def get_user_id_by_email(email: str, db: db_dependency) -> Optional[int]:
+    # Assuming 'User' is your SQLAlchemy User model and has an 'email' column
+    user = db.query(User).filter(User.email == email).first()
+    return user.user_id if user else None
+
+
 @router.post("/", status_code=status.HTTP_201_CREATED)
 def create_project(
-    project: ProjectCreate,
-    db: db_dependency,
-    current_user_id: int = Depends(get_current_user_id)
+        project_data: ProjectCreate,
+        db: db_dependency,
+        current_user_id: int = Depends(get_current_user_id)
 ):
-    user_info = get_user_info(current_user_id, db)
-    project.created_by = user_info.user_id
-    db_project = Project(**project.dict())
-    db.add(db_project)
-    db.commit()
-    db.refresh(db_project)
+    # 1. Prepare Data and Creator Info
+    member_emails = project_data.selected_member_emails
 
+    # Exclude member emails from the project table payload
+    project_for_db = project_data.model_dump(exclude={"selected_member_emails"})
+
+    user_info = get_user_info(current_user_id, db)
+    if not user_info:
+        raise HTTPException(status_code=401, detail="Creator user information is missing.")
+
+    invited_by_id = user_info.user_id
+    creator_email = user_info.email
+
+    # Inject the creator's ID into the project payload
+    project_for_db["created_by"] = invited_by_id
+
+    # 2. Create the Project and get its ID
+    db_project = Project(**project_for_db)
+    db.add(db_project)
+    db.flush()  # Save to get project_id without committing the transaction
+
+    project_id = db_project.project_id
+
+    # 3. Add Creator as Admin (Immediate Membership)
     create_project_member(ProjectMemberCreate(
-        project_id=db_project.project_id,
-        user_id=user_info.user_id,
+        project_id=project_id,
+        user_id=invited_by_id,
         role="admin",
         can_edit=True,
         can_delete=True,
         can_invite=True,
     ), db)
+    db.flush()
+
+    # 4. Process Selected Members: ALWAYS CREATE INVITATIONS
+    invitations_to_create = []
+
+    for email in member_emails:
+
+        # 4A. Filter: Skip the creator, as they are already a member (Step 3).
+        if email.lower() == creator_email.lower():
+            continue
+
+        # 4B. Filter: Avoid sending duplicate invitations if the same email was selected twice.
+        if any(inv.invited_email == email for inv in invitations_to_create):
+            continue
+
+        # 4C. Action: Create an Invitation object for every selected collaborator.
+        invitations_to_create.append(InvitationCreate(
+            project_id=project_id,
+            invited_email=email,
+        ))
+
+    # 5. Bulk Create Invitations (Adding to the current transaction)
+    if invitations_to_create:
+        for inv_data in invitations_to_create:
+            # Create the SQLAlchemy ORM object
+            invitation_data_dict = inv_data.model_dump(exclude={'invited_by'})
+
+            db_invitation = Invitation(
+                **invitation_data_dict,
+                invited_by=invited_by_id  # This is now the ONLY place 'invited_by' is set
+            )
+            db.add(db_invitation)
+
+    # 6. Final Commit (Saves the Project, Creator Member, and all Invitations atomically)
+    try:
+        db.commit()
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(status_code=500, detail=f"Failed to create project and invitations: {e}")
+
+    db.refresh(db_project)
 
     return db_project
+
+@router.get("/get_all_contacts", status_code=status.HTTP_200_OK)
+def get_all_contact(db: db_dependency):
+    try:
+        query = text("SELECT full_name, email FROM User")
+        result = db.execute(query).fetchall()
+
+        contacts = [
+            {
+                "full_name": row.full_name,
+                "email": row.email
+            }
+            for row in result
+        ]
+
+        return contacts
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(e)
+        )
 
 @router.get("/get_my_project", status_code=status.HTTP_200_OK)
 def get_my_project(db: db_dependency, current_user_id: int = Depends(get_current_user_id)):

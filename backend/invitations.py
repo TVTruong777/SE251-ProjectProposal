@@ -17,7 +17,7 @@ router = APIRouter(prefix="/api/invitation", tags=["Invitation"])
 
 class InvitationCreate(BaseModel):
     project_id: int
-    invited_by: Optional[str] = None
+    invited_by: Optional[int] = None
     invited_email: str
     responded_at: Optional[datetime] = None
 
