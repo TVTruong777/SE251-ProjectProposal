@@ -31,9 +31,11 @@ import {
   Mail,
   UserPlus,
 } from "lucide-react";
-import { useState } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import Chatbot from "./Chatbot";
 import Chat from "./Chat";
+
+const API_BASE_URL = "http://localhost:8000/api/project";
 
 interface Attachment {
   id: string;
@@ -42,6 +44,49 @@ interface Attachment {
   size: string;
   uploadedBy: string;
   uploadedAt: string;
+}
+
+interface ProjectList {
+  id: number; // Must be number, matching backend path /get_project_detail/{project_id}
+  name: string;
+  description: string;
+  // Assuming the backend project model includes status, progress, and deadline
+  progress: number;
+  status: "active" | "on-hold" | "completed";
+  deadline: string;
+  // NOTE: Role will be derived on the frontend based on which endpoint it came from
+}
+
+// The comprehensive detail structure (for /get_project_detail/{project_id})
+interface ProjectDetailsResponse {
+    summary: { // Maps to the first result set of your SP
+        id: number;
+        name: string;
+        description: string;
+        progress_percent: number;
+        status: "active" | "on-hold" | "completed";
+        deadline: string;
+        created_by_user_id: number; // Useful for determining 'owner' role
+    };
+    task_summary: { // Maps to the second result set
+        total_tasks: number;
+        completed_tasks: number;
+    };
+    team_progress: { // Maps to the third result set (array of members)
+        user_id: number;
+        full_name: string; // Or full name/display name
+        role: string;
+        completed_tasks: number;
+        total_assigned_tasks: number;
+    }[];
+    attachments: { // Maps to the fourth result set (array of attachments)
+        id: number;
+        name: string;
+        type: string; // The type from your DB (e.g., 'pdf', 'image')
+        size: string; // Or a number of bytes you format later
+        uploaded_by_name: string; // Name of the uploader
+        uploaded_at: string; // Date/Time string
+    }[];
 }
 
 interface Project {
@@ -60,13 +105,28 @@ interface Project {
   attachments: Attachment[];
 }
 
+interface DisplayProject extends ProjectList {
+    id: number; // Mapped from project_id
+    name: string;
+    description: string;
+    progress: number; // Mapped from progress_percent
+    status: "active" | "on-hold" | "completed";
+    deadline: string;
+    role: "owner" | "member";
+
+    // Defaulted for list view:
+    tasks: { total: number; completed: number };
+    members: Member[];
+    attachments: Attachment[];
+}
+
 interface Member {
   id: string;
   name: string;
   initials: string;
   role: string;
-  tasksCompleted: number;
-  totalTasks: number;
+  completed_tasks: number;
+  total_assigned_tasks: number;
   color: string;
 }
 
@@ -79,15 +139,92 @@ interface Contact {
 }
 
 export default function Projects() {
-  const [selectedProject, setSelectedProject] =
-    useState<Project | null>(null);
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isChatbotOpen, setIsChatbotOpen] = useState(false);
   const [chatbotProject, setChatbotProject] =
     useState<Project | null>(null);
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [chatProject, setChatProject] =
     useState<Project | null>(null);
+  const [allProjects, setAllProjects] = useState<DisplayProject[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [selectedProject, setSelectedProject] = useState<Project | null>(null);
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+
+  const fetchProjects = useCallback(async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+        const defaultTasks = { total: 0, completed: 0 };
+        const defaultMembers: Member[] = [];
+        const defaultAttachments: Attachment[] = [];
+
+        // 1. Fetch Owned Projects
+        const ownedResponse = await fetch(`${API_BASE_URL}/get_my_project`,{
+            method: "GET",
+            credentials: "include"
+        });
+        if (!ownedResponse.ok) throw new Error("Failed to fetch owned projects.");
+
+        // Use 'any' temporarily or define a temporary interface to match the API keys
+        const ownedData: any[] = await ownedResponse.json();
+
+        const ownedList: DisplayProject[] = ownedData.map(p => ({
+            // 🚨 FIX 1: Map project_id to id. Ensure p.progress_percent is mapped to p.progress
+            id: p.project_id,
+            name: p.name,
+            description: p.description,
+            status: p.status,
+            progress: p.progress_percent,
+            deadline: p.deadline,
+            role: "owner", // Assuming projects from this endpoint are always 'owner' in the frontend context
+
+            // 🚨 FIX 2: Add default structures to prevent initial render crash
+            tasks: defaultTasks,
+            members: defaultMembers,
+            attachments: defaultAttachments,
+        }));
+
+        // 2. Fetch Joined Projects
+        const joinedResponse = await fetch(`${API_BASE_URL}/get_joined_project`,{
+            method: "GET",
+            credentials: "include"
+        });
+        if (!joinedResponse.ok) throw new Error("Failed to fetch joined projects.");
+
+        // Use 'any' temporarily or define a temporary interface to match the API keys
+        const joinedData: any[] = await joinedResponse.json();
+
+        const joinedList: DisplayProject[] = joinedData.map(p => ({
+            // 🚨 FIX 1: Map project_id to id. Ensure p.progress_percent is mapped to p.progress
+            id: p.project_id,
+            name: p.name,
+            description: p.description,
+            status: p.status,
+            progress: p.progress_percent,
+            deadline: p.deadline,
+            role: "member", // Set role based on the fetching endpoint
+
+            // 🚨 FIX 2: Add default structures to prevent initial render crash
+            tasks: defaultTasks,
+            members: defaultMembers,
+            attachments: defaultAttachments,
+        }));
+
+        // 3. Combine and Set State
+        setAllProjects([...ownedList, ...joinedList]);
+
+    } catch (err) {
+        setError((err as Error).message);
+        console.error(err);
+    } finally {
+        setIsLoading(false);
+    }
+}, []);
+
+  useEffect(() => {
+      fetchProjects();
+  }, [fetchProjects]);
 
   // New Project Dialog States
   const [isNewProjectDialogOpen, setIsNewProjectDialogOpen] =
@@ -166,8 +303,8 @@ export default function Projects() {
           name: "John Doe",
           initials: "JD",
           role: "Designer",
-          tasksCompleted: 8,
-          totalTasks: 10,
+          completed_tasks: 8,
+          total_assigned_tasks: 10,
           color: "bg-blue-500",
         },
         {
@@ -175,8 +312,8 @@ export default function Projects() {
           name: "Sarah Smith",
           initials: "SS",
           role: "Developer",
-          tasksCompleted: 12,
-          totalTasks: 15,
+          completed_tasks: 12,
+          total_assigned_tasks: 15,
           color: "bg-purple-500",
         },
         {
@@ -184,8 +321,8 @@ export default function Projects() {
           name: "Mike Johnson",
           initials: "MJ",
           role: "Content Writer",
-          tasksCompleted: 5,
-          totalTasks: 8,
+          completed_tasks: 5,
+          total_assigned_tasks: 8,
           color: "bg-green-500",
         },
       ],
@@ -259,8 +396,8 @@ export default function Projects() {
           name: "Emily Chen",
           initials: "EC",
           role: "Backend Dev",
-          tasksCompleted: 15,
-          totalTasks: 18,
+          completed_tasks: 15,
+          total_assigned_tasks: 18,
           color: "bg-orange-500",
         },
         {
@@ -268,8 +405,8 @@ export default function Projects() {
           name: "David Lee",
           initials: "DL",
           role: "DevOps",
-          tasksCompleted: 10,
-          totalTasks: 12,
+          completed_tasks: 10,
+          total_assigned_tasks: 12,
           color: "bg-indigo-500",
         },
       ],
@@ -330,46 +467,6 @@ export default function Projects() {
         },
       ],
     },
-    // {
-    //   id: "5",
-    //   name: "Customer Portal",
-    //   description:
-    //     "Self-service portal for customer management",
-    //   progress: 100,
-    //   status: "completed",
-    //   role: "owner",
-    //   members: [
-    //     {
-    //       id: "6",
-    //       name: "Alex Brown",
-    //       initials: "AB",
-    //       role: "Full Stack",
-    //       tasksCompleted: 22,
-    //       totalTasks: 22,
-    //       color: "bg-pink-500",
-    //     },
-    //   ],
-    //   tasks: { total: 22, completed: 22 },
-    //   deadline: "2025-10-31",
-    //   attachments: [
-    //     {
-    //       id: "11",
-    //       name: "Final_Deliverables.zip",
-    //       type: "other",
-    //       size: "12.5 MB",
-    //       uploadedBy: "Alex Brown",
-    //       uploadedAt: "2 weeks ago",
-    //     },
-    //     {
-    //       id: "12",
-    //       name: "User_Manual.pdf",
-    //       type: "pdf",
-    //       size: "3.8 MB",
-    //       uploadedBy: "Alex Brown",
-    //       uploadedAt: "2 weeks ago",
-    //     },
-    //   ],
-    // },
     {
       id: "6",
       name: "Data Migration",
@@ -392,10 +489,76 @@ export default function Projects() {
     },
   ];
 
-  const handleProjectClick = (project: Project) => {
-    setSelectedProject(project);
-    setIsDialogOpen(true);
+  const handleProjectClick = async (project: DisplayProject) => {
+    setIsLoading(true);
+    setError(null);
+    try {
+        const detailResponse = await fetch(
+            `${API_BASE_URL}/get_project_detail/${project.id}`,{
+              method: "GET",
+              credentials: "include"
+            }
+        );
+
+        if (!detailResponse.ok) {
+            const errorBody = await detailResponse.json();
+            throw new Error(errorBody.detail || "Failed to fetch project details.");
+        }
+
+        const data: ProjectDetailsResponse = await detailResponse.json();
+
+        // 4. Transform the API detail response into the unified client Project interface
+        const fullProject: Project = {
+            id: String(data.summary.id),
+            name: data.summary.name,
+            description: data.summary.description,
+            // 🚨 FIX 1: Ensure progress defaults to 0 if the API returns null/undefined
+            progress: data.summary.progress_percent || 0,
+            status: data.summary.status,
+            role: project.role,
+            deadline: data.summary.deadline,
+
+            // Map the nested data
+            tasks: {
+                total: data.task_summary.total_tasks || 0, // Also good to default tasks
+                completed: data.task_summary.completed_tasks || 0,
+            },
+            members: data.team_progress.map(m => ({
+                id: String(m.user_id),
+                name: m.full_name,
+                initials: m.full_name.split(' ').map(n => n[0]).join('').toUpperCase(), // Create initials
+                role: m.role,
+                completed_tasks: m.completed_tasks || 0,
+                total_assigned_tasks: m.total_assigned_tasks || 0,
+                color: "bg-gray-500", // You'll need a logic to assign colors
+            })),
+            attachments: data.attachments.map(a => ({
+                id: String(a.id),
+                name: a.name,
+                type: a.type as Attachment['type'], // Type casting
+                size: a.size,
+                uploadedBy: a.uploaded_by_name,
+                uploadedAt: a.uploaded_at,
+            })),
+        };
+
+        setSelectedProject(fullProject);
+        setIsDialogOpen(true);
+
+    } catch (err) {
+        setError(`Error fetching details: ${(err as Error).message}`);
+        console.error(err);
+    } finally {
+        setIsLoading(false);
+    }
   };
+
+  if (isLoading) return <div>Loading projects...</div>;
+  if (error) return <div>Error: {error}</div>;
+
+  const ownedProjects = allProjects.filter((p) => p.role === "owner");
+  const joinedProjects = allProjects.filter((p) => p.role === "member");
+
 
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -521,13 +684,6 @@ export default function Projects() {
     ...addedNewMembers,
   ];
 
-  const ownedProjects = projects.filter(
-    (p) => p.role === "owner",
-  );
-  const joinedProjects = projects.filter(
-    (p) => p.role === "member",
-  );
-
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -598,17 +754,43 @@ export default function Projects() {
                   />
                 </div>
 
-                <div className="flex items-center justify-between text-sm">
+                {/* Deadline Display (Restored) */}
+                <div className="flex items-center justify-between text-sm mb-4">
                   <div className="flex items-center gap-1 text-gray-600">
                     <Calendar className="w-4 h-4" />
                     <span>{project.deadline}</span>
                   </div>
-                  <div className="flex items-center gap-1 text-gray-600">
-                    <TrendingUp className="w-4 h-4" />
-                    <span>
-                      {project.tasks.completed}/
-                      {project.tasks.total} tasks
+                </div>
+
+                {/* --- ATTACHMENT COUNT & ICONS (Restored) --- */}
+                <div className="flex items-center justify-between pt-2 border-t border-gray-200">
+                  <div className="flex items-center gap-2">
+                    <Paperclip className="w-4 h-4 text-gray-600" />
+                    <span className="text-gray-600 text-sm">
+                      {/* Using optional chaining and nullish coalescing for safety */}
+                      {project.attachments?.length || 0} attachment
+                      {(project.attachments?.length || 0) !== 1 ? "s" : ""}
                     </span>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={(e) => handleOpenChat(project, e)}
+                      className="h-8 px-2 hover:bg-purple-50"
+                      title="Team chat"
+                    >
+                      <MessageSquare className="w-4 h-4 text-purple-600" />
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={(e) => handleOpenChatbot(project, e)}
+                      className="h-8 px-2 hover:bg-blue-50"
+                      title="Ask AI about this project"
+                    >
+                      <Bot className="w-4 h-4 text-blue-600" />
+                    </Button>
                   </div>
                 </div>
 
@@ -734,17 +916,43 @@ export default function Projects() {
                   />
                 </div>
 
-                <div className="flex items-center justify-between text-sm">
+                {/* Deadline Display (Restored) */}
+                <div className="flex items-center justify-between text-sm mb-4">
                   <div className="flex items-center gap-1 text-gray-600">
                     <Calendar className="w-4 h-4" />
                     <span>{project.deadline}</span>
                   </div>
-                  <div className="flex items-center gap-1 text-gray-600">
-                    <TrendingUp className="w-4 h-4" />
-                    <span>
-                      {project.tasks.completed}/
-                      {project.tasks.total} tasks
+                </div>
+
+                {/* --- ATTACHMENT COUNT & ICONS (Restored) --- */}
+                <div className="flex items-center justify-between pt-2 border-t border-gray-200">
+                  <div className="flex items-center gap-2">
+                    <Paperclip className="w-4 h-4 text-gray-600" />
+                    <span className="text-gray-600 text-sm">
+                      {/* Using optional chaining and nullish coalescing for safety */}
+                      {project.attachments?.length || 0} attachment
+                      {(project.attachments?.length || 0) !== 1 ? "s" : ""}
                     </span>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={(e) => handleOpenChat(project, e)}
+                      className="h-8 px-2 hover:bg-purple-50"
+                      title="Team chat"
+                    >
+                      <MessageSquare className="w-4 h-4 text-purple-600" />
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={(e) => handleOpenChatbot(project, e)}
+                      className="h-8 px-2 hover:bg-blue-50"
+                      title="Ask AI about this project"
+                    >
+                      <Bot className="w-4 h-4 text-blue-600" />
+                    </Button>
                   </div>
                 </div>
 
@@ -754,18 +962,14 @@ export default function Projects() {
                       <Paperclip className="w-4 h-4 text-gray-600" />
                       <span className="text-gray-600 text-sm">
                         {project.attachments.length} attachment
-                        {project.attachments.length !== 1
-                          ? "s"
-                          : ""}
+                        {project.attachments.length !== 1 ? "s" : ""}
                       </span>
                     </div>
                     <div className="flex items-center gap-1">
                       <Button
                         size="sm"
                         variant="ghost"
-                        onClick={(e) =>
-                          handleOpenChat(project, e)
-                        }
+                        onClick={(e) => handleOpenChat(project, e)}
                         className="h-8 px-2 hover:bg-purple-50"
                         title="Team chat"
                       >
@@ -774,9 +978,7 @@ export default function Projects() {
                       <Button
                         size="sm"
                         variant="ghost"
-                        onClick={(e) =>
-                          handleOpenChatbot(project, e)
-                        }
+                        onClick={(e) => handleOpenChatbot(project, e)}
                         className="h-8 px-2 hover:bg-blue-50"
                         title="Ask AI about this project"
                       >
@@ -850,7 +1052,7 @@ export default function Projects() {
                       Progress
                     </p>
                     <p className="text-gray-900">
-                      {selectedProject.progress}%
+                      {selectedProject.progress ?? 0}%
                     </p>
                   </div>
                   <div>
@@ -898,8 +1100,8 @@ export default function Projects() {
                           </div>
                           <div className="text-right">
                             <p className="text-gray-900">
-                              {member.tasksCompleted}/
-                              {member.totalTasks}
+                              {member.completed_tasks}/
+                              {member.total_assigned_tasks}
                             </p>
                             <p className="text-gray-600 text-sm">
                               tasks done

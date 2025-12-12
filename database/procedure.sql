@@ -104,3 +104,77 @@ BEGIN
 END$$
 
 DELIMITER ;
+
+DELIMITER //
+
+CREATE PROCEDURE GetProjectDetails(IN p_project_id INT)
+BEGIN
+    -- 1. Project Summary (Project, Status, Deadline, Description, Progress)
+    SELECT
+        P.name,
+        P.description,
+        P.status,
+        DATE_FORMAT(P.deadline, '%Y-%m-%d') AS deadline, -- Format date as per UI
+        P.progress_percent
+    FROM
+        Project P
+    WHERE
+        P.project_id = p_project_id;
+
+    -- 2. Task Summary (Total Tasks and Completed Tasks)
+    SELECT
+        COUNT(T.task_id) AS total_tasks,
+        SUM(CASE WHEN T.status = 'completed' THEN 1 ELSE 0 END) AS completed_tasks
+    FROM
+        Task T
+    WHERE
+        T.project_id = p_project_id;
+
+    -- 3. Team Members Progress (Name, Job Title, Tasks Done / Total Assigned)
+    SELECT
+        U.user_id,
+        PM.initials,
+        U.full_name,
+        U.job_title,
+        -- Calculate total tasks assigned to the user within this project
+        (
+            SELECT COUNT(T1.task_id)
+            FROM Task T1
+            WHERE T1.project_id = p_project_id AND T1.assignee_id = U.user_id
+        ) AS total_assigned_tasks,
+        -- Calculate completed tasks assigned to the user within this project
+        (
+            SELECT COUNT(T2.task_id)
+            FROM Task T2
+            WHERE T2.project_id = p_project_id AND T2.assignee_id = U.user_id AND T2.status = 'completed'
+        ) AS completed_tasks
+    FROM
+        ProjectMembers PM
+    INNER JOIN
+        User U ON PM.user_id = U.user_id
+    WHERE
+        PM.project_id = p_project_id
+    ORDER BY
+        U.full_name;
+
+    -- 4. Project Attachments List
+    SELECT
+        A.attachment_id,
+        A.name AS file_name,
+        A.file_type,
+        A.file_size,
+        A.file_url,
+        U.full_name AS uploaded_by_name,
+        A.uploaded_at
+    FROM
+        Attachment A
+    INNER JOIN
+        User U ON A.uploaded_by = U.user_id
+    WHERE
+        A.project_id = p_project_id
+    ORDER BY
+        A.uploaded_at DESC;
+
+END //
+
+DELIMITER ;
