@@ -50,6 +50,7 @@ def login(credentials: LoginDto, db: Session = Depends(get_db)):
             "username": user.full_name,
             "email": user.email,
             "user_id": user.user_id,  # Less secure to return, but useful for frontend state
+            "session_id_for_ws": session_id,
         }
     )
 

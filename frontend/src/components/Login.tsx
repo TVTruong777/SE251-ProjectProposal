@@ -37,6 +37,7 @@ export default function Login({ onLogin }: LoginProps) {
       // backend returns: message, email, username
       localStorage.setItem('userEmail', data.email);
       localStorage.setItem('userName', data.username);
+      localStorage.setItem('session_id_for_ws', data.session_id_for_ws);
       onLogin({
         full_name: data.username, // frontend requires name
         email: data.email,

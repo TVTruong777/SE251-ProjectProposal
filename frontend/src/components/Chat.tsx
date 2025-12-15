@@ -8,18 +8,24 @@ import { MessageSquare, Send, Users, X, Circle, Paperclip, Image, Smile, ArrowDo
 import { useState, useEffect, useRef } from 'react';
 
 interface Message {
-  id: string;
-  senderId: string;
-  senderName: string;
-  senderInitials: string;
-  senderColor: string;
+  senderId: number;
+  senderName: string | null;
+  senderAvatarUrl: string | null;
+  senderColorTheme?: string;
   content: string;
-  timestamp: string;
-  time: string;
+  sentAt: string;
+}
+
+// Helper to bridge your UI type (which uses a simplified Message)
+interface UIMessage extends Message {
+    id: string; // Needed for React keys
+    senderInitials: string; // Derived from name
+    senderColor: string; // Derived from senderColorTheme
+    time: string; // Derived from sentAt
 }
 
 interface Member {
-  id: string;
+  id: number;
   name: string;
   initials: string;
   color: string;
@@ -27,312 +33,148 @@ interface Member {
   online: boolean;
 }
 
+const getSessionId = () => {
+    return localStorage.getItem('session_id_for_ws') || '';
+};
+
+const formatMessageForUI = (msg: Message, members: Member[]): UIMessage => {
+
+    const senderName = msg.senderName || 'Unknown User';
+
+    const memberInfo = members.find(m => m.id === msg.senderId);
+
+    const nameForInitials = memberInfo?.name || senderName;
+    const initials = nameForInitials
+        .split(' ')
+        .map(n => n[0])
+        .join('')
+        .toUpperCase()
+        .substring(0, 2);
+
+    let color: string;
+    if (memberInfo) {
+        color = memberInfo.color;
+    } else {
+        const idHash = (msg.senderId * 3) % 5;
+        const defaultColors = ['bg-red-500', 'bg-green-500', 'bg-purple-500', 'bg-yellow-600', 'bg-teal-500'];
+        color = defaultColors[idHash];
+    }
+
+    const sentDate = new Date(msg.sentAt);
+    const time = sentDate.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+
+    return {
+        ...msg,
+        id: (new Date().getTime().toString() + Math.random().toString(36).substring(2, 9)),
+        senderName: senderName, // Use the name from the message data
+        senderInitials: initials,
+        senderColor: color,
+        time: time
+    };
+};
+
 interface ChatProps {
   projectId: string;
   projectName: string;
   members: Member[];
-  currentUserId: string;
+  currentUserId: number;
   onClose: () => void;
 }
 
-// Mock data store for messages per project
-const projectMessagesStore: { [key: string]: Message[] } = {
-  '1': [ // Website Redesign
-    {
-      id: '1',
-      senderId: '1',
-      senderName: 'John Doe',
-      senderInitials: 'JD',
-      senderColor: 'bg-blue-500',
-      content: 'Good morning team! Ready to review the new mockups for the homepage?',
-      timestamp: new Date(Date.now() - 86400000 * 2).toISOString(),
-      time: '2 days ago'
-    },
-    {
-      id: '2',
-      senderId: '2',
-      senderName: 'Sarah Smith',
-      senderInitials: 'SS',
-      senderColor: 'bg-purple-500',
-      content: 'Morning! Yes, I\'ve already implemented the responsive grid system we discussed.',
-      timestamp: new Date(Date.now() - 86400000 * 2 + 300000).toISOString(),
-      time: '2 days ago'
-    },
-    {
-      id: '3',
-      senderId: '3',
-      senderName: 'Mike Johnson',
-      senderInitials: 'MJ',
-      senderColor: 'bg-green-500',
-      content: 'The content is looking great! Just need to finalize the About section.',
-      timestamp: new Date(Date.now() - 7200000).toISOString(),
-      time: '2 hours ago'
-    },
-    {
-      id: '4',
-      senderId: '1',
-      senderName: 'John Doe',
-      senderInitials: 'JD',
-      senderColor: 'bg-blue-500',
-      content: 'Let me know if you need any design assets for the About section.',
-      timestamp: new Date(Date.now() - 3600000).toISOString(),
-      time: '1 hour ago'
-    },
-    {
-      id: '5',
-      senderId: '2',
-      senderName: 'Sarah Smith',
-      senderInitials: 'SS',
-      senderColor: 'bg-purple-500',
-      content: 'The animations are working perfectly now. Should we do a quick review call?',
-      timestamp: new Date(Date.now() - 1800000).toISOString(),
-      time: '30 mins ago'
-    }
-  ],
-  '2': [ // Mobile App Redesign
-    {
-      id: '1',
-      senderId: '2',
-      senderName: 'Sarah Smith',
-      senderInitials: 'SS',
-      senderColor: 'bg-purple-500',
-      content: 'Hey team! The authentication module is complete and tested.',
-      timestamp: new Date(Date.now() - 86400000).toISOString(),
-      time: 'Yesterday'
-    },
-    {
-      id: '2',
-      senderId: '3',
-      senderName: 'Mike Johnson',
-      senderInitials: 'MJ',
-      senderColor: 'bg-green-500',
-      content: 'Awesome! I\'ll integrate it with the backend API today.',
-      timestamp: new Date(Date.now() - 86400000 + 300000).toISOString(),
-      time: 'Yesterday'
-    },
-    {
-      id: '3',
-      senderId: '2',
-      senderName: 'Sarah Smith',
-      senderInitials: 'SS',
-      senderColor: 'bg-purple-500',
-      content: 'Quick question - should we use biometric authentication for iOS?',
-      timestamp: new Date(Date.now() - 5400000).toISOString(),
-      time: '1 hour ago'
-    },
-    {
-      id: '4',
-      senderId: '3',
-      senderName: 'Mike Johnson',
-      senderInitials: 'MJ',
-      senderColor: 'bg-green-500',
-      content: 'Yes! Face ID would be a great addition. Let\'s add it to the sprint.',
-      timestamp: new Date(Date.now() - 3600000).toISOString(),
-      time: '1 hour ago'
-    }
-  ],
-  '3': [ // Backend API v2
-    {
-      id: '1',
-      senderId: '4',
-      senderName: 'Emily Chen',
-      senderInitials: 'EC',
-      senderColor: 'bg-orange-500',
-      content: 'Good news team! All the endpoints for user management are complete.',
-      timestamp: new Date(Date.now() - 86400000).toISOString(),
-      time: 'Yesterday'
-    },
-    {
-      id: '2',
-      senderId: '5',
-      senderName: 'David Lee',
-      senderInitials: 'DL',
-      senderColor: 'bg-indigo-500',
-      content: 'Great work! I\'ve set up the staging environment for testing.',
-      timestamp: new Date(Date.now() - 86400000 + 600000).toISOString(),
-      time: 'Yesterday'
-    },
-    {
-      id: '3',
-      senderId: '4',
-      senderName: 'Emily Chen',
-      senderInitials: 'EC',
-      senderColor: 'bg-orange-500',
-      content: 'Perfect! Let me update the API documentation with the latest changes.',
-      timestamp: new Date(Date.now() - 7200000).toISOString(),
-      time: '2 hours ago'
-    },
-    {
-      id: '4',
-      senderId: '5',
-      senderName: 'David Lee',
-      senderInitials: 'DL',
-      senderColor: 'bg-indigo-500',
-      content: 'Should we run load testing before deployment?',
-      timestamp: new Date(Date.now() - 3600000).toISOString(),
-      time: '1 hour ago'
-    },
-    {
-      id: '5',
-      senderId: '4',
-      senderName: 'Emily Chen',
-      senderInitials: 'EC',
-      senderColor: 'bg-orange-500',
-      content: 'Absolutely! Let\'s schedule it for tomorrow morning.',
-      timestamp: new Date(Date.now() - 1800000).toISOString(),
-      time: '30 mins ago'
-    }
-  ],
-  '4': [ // Marketing Campaign Q4
-    {
-      id: '1',
-      senderId: '1',
-      senderName: 'Mike Chen',
-      senderInitials: 'MC',
-      senderColor: 'bg-teal-500',
-      content: 'Hey everyone! The Q4 campaign strategy is ready for review.',
-      timestamp: new Date(Date.now() - 172800000).toISOString(),
-      time: '2 days ago'
-    },
-    {
-      id: '2',
-      senderId: '2',
-      senderName: 'Marketing Team',
-      senderInitials: 'MT',
-      senderColor: 'bg-pink-500',
-      content: 'Looks great! Love the multi-channel approach.',
-      timestamp: new Date(Date.now() - 172800000 + 900000).toISOString(),
-      time: '2 days ago'
-    },
-    {
-      id: '3',
-      senderId: '1',
-      senderName: 'Mike Chen',
-      senderInitials: 'MC',
-      senderColor: 'bg-teal-500',
-      content: 'We need to finalize the budget allocation by end of week.',
-      timestamp: new Date(Date.now() - 7200000).toISOString(),
-      time: '2 hours ago'
-    },
-    {
-      id: '4',
-      senderId: '2',
-      senderName: 'Marketing Team',
-      senderInitials: 'MT',
-      senderColor: 'bg-pink-500',
-      content: 'I\'ll prepare the breakdown and share it tomorrow.',
-      timestamp: new Date(Date.now() - 3600000).toISOString(),
-      time: '1 hour ago'
-    }
-  ],
-  '5': [ // Customer Portal
-    {
-      id: '1',
-      senderId: '6',
-      senderName: 'Alex Brown',
-      senderInitials: 'AB',
-      senderColor: 'bg-pink-500',
-      content: '🎉 Project complete! The customer portal is live!',
-      timestamp: new Date(Date.now() - 1209600000).toISOString(),
-      time: '2 weeks ago'
-    },
-    {
-      id: '2',
-      senderId: '1',
-      senderName: 'Project Manager',
-      senderInitials: 'PM',
-      senderColor: 'bg-blue-500',
-      content: 'Congratulations Alex! Excellent work on this project.',
-      timestamp: new Date(Date.now() - 1209600000 + 900000).toISOString(),
-      time: '2 weeks ago'
-    },
-    {
-      id: '3',
-      senderId: '6',
-      senderName: 'Alex Brown',
-      senderInitials: 'AB',
-      senderColor: 'bg-pink-500',
-      content: 'Thanks! All documentation and deliverables have been uploaded.',
-      timestamp: new Date(Date.now() - 1209600000 + 1800000).toISOString(),
-      time: '2 weeks ago'
-    },
-    {
-      id: '4',
-      senderId: '1',
-      senderName: 'Project Manager',
-      senderInitials: 'PM',
-      senderColor: 'bg-blue-500',
-      content: 'Perfect! We\'ll schedule a retrospective meeting next week.',
-      timestamp: new Date(Date.now() - 604800000).toISOString(),
-      time: '1 week ago'
-    }
-  ],
-  '6': [ // Data Migration
-    {
-      id: '1',
-      senderId: '6',
-      senderName: 'Alex Brown',
-      senderInitials: 'AB',
-      senderColor: 'bg-pink-500',
-      content: 'Starting the data migration process today. Fingers crossed!',
-      timestamp: new Date(Date.now() - 345600000).toISOString(),
-      time: '4 days ago'
-    },
-    {
-      id: '2',
-      senderId: '1',
-      senderName: 'Data Team Lead',
-      senderInitials: 'DT',
-      senderColor: 'bg-indigo-500',
-      content: 'Good luck! Make sure to follow the migration plan step by step.',
-      timestamp: new Date(Date.now() - 345600000 + 600000).toISOString(),
-      time: '4 days ago'
-    },
-    {
-      id: '3',
-      senderId: '6',
-      senderName: 'Alex Brown',
-      senderInitials: 'AB',
-      senderColor: 'bg-pink-500',
-      content: 'Update: 55% complete! Running into some encoding issues with legacy data.',
-      timestamp: new Date(Date.now() - 7200000).toISOString(),
-      time: '2 hours ago'
-    },
-    {
-      id: '4',
-      senderId: '1',
-      senderName: 'Data Team Lead',
-      senderInitials: 'DT',
-      senderColor: 'bg-indigo-500',
-      content: 'Let me check the transformation scripts. I might have a solution.',
-      timestamp: new Date(Date.now() - 5400000).toISOString(),
-      time: '1.5 hours ago'
-    },
-    {
-      id: '5',
-      senderId: '6',
-      senderName: 'Alex Brown',
-      senderInitials: 'AB',
-      senderColor: 'bg-pink-500',
-      content: 'Thanks! That would be really helpful.',
-      timestamp: new Date(Date.now() - 3600000).toISOString(),
-      time: '1 hour ago'
-    }
-  ]
-};
-
 export default function Chat({ projectId, projectName, members, currentUserId, onClose }: ChatProps) {
   // Load messages from store based on projectId, fallback to empty array if project not found
-  const [messages, setMessages] = useState<Message[]>(projectMessagesStore[projectId] || []);
+  const [messages, setMessages] = useState<UIMessage[]>([]);
   const [input, setInput] = useState('');
-  const [isTyping, setIsTyping] = useState(false);
-  const [typingUser, setTypingUser] = useState<string | null>(null);
   const [showScrollButton, setShowScrollButton] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
+  const ws = useRef<WebSocket | null>(null);
 
   const scrollToBottom = (behavior: 'smooth' | 'auto' = 'smooth') => {
     messagesEndRef.current?.scrollIntoView({ behavior });
+  };
+
+  useEffect(() => {
+    const backendUrl = 'http://127.0.0.1:8000'; // Replace with your actual backend URL
+    const sessionId = getSessionId(); // Get the active session ID
+
+    // 1. Fetch Message History (REST API)
+    const fetchHistory = async () => {
+        try {
+            const response = await fetch(`${backendUrl}/api/message/${projectId}`);
+            if (!response.ok) {
+                throw new Error('Failed to fetch chat history');
+            }
+            const history: Message[] = await response.json();
+
+            // Format and update state
+            const formattedHistory = history.map(msg => formatMessageForUI(msg, members));
+            setMessages(formattedHistory);
+
+            // Scroll to bottom after loading history
+            setTimeout(() => scrollToBottom('auto'), 50);
+
+        } catch (error) {
+            console.error("Error fetching message history:", error);
+        }
+    };
+
+    fetchHistory();
+
+    const wsUrl = `${backendUrl.replace('http', 'ws')}/api/message/ws/chat/${projectId}?session_id=${sessionId}`;
+
+    const websocket = new WebSocket(wsUrl);
+    ws.current = websocket;
+
+    websocket.onopen = () => {
+      console.log('WebSocket Connected');
+    };
+
+    websocket.onmessage = (event) => {
+      try {
+        // The message is a JSON string of the MessageSent model
+        const receivedData: Message = JSON.parse(event.data);
+
+        // Format and add to messages state
+        setMessages(prev => [...prev, formatMessageForUI(receivedData, members)]);
+
+      } catch (e) {
+        console.error("Error processing received message:", e, event.data);
+      }
+    };
+
+    websocket.onclose = (event) => {
+      console.log('WebSocket Disconnected:', event.code, event.reason);
+      // Optional: Add logic for reconnecting
+    };
+
+    websocket.onerror = (error) => {
+      console.error('WebSocket Error:', error);
+    };
+
+    // Cleanup function: Close the connection when the component unmounts
+    return () => {
+      websocket.close();
+    };
+  }, [projectId, members]);
+
+  const handleSend = () => {
+    if (!input.trim() || !ws.current || ws.current.readyState !== WebSocket.OPEN) {
+        console.error("WebSocket is not open or input is empty.");
+        return;
+    }
+
+    // Send only the message content as a string, as your backend expects:
+    // data = await websocket.receive_text()
+    ws.current.send(input);
+
+    // Optimistic UI Update: We can update the UI immediately, but rely on the
+    // WebSocket broadcast for the final, official message (which includes the DB timestamp).
+    // For simplicity, we remove the mock local update and rely only on onmessage.
+
+    setInput('');
+
+    // NOTE: Remove the old mock data update and typing simulation here.
   };
 
   const handleScroll = () => {
@@ -359,47 +201,11 @@ export default function Chat({ projectId, projectName, members, currentUserId, o
     }
   }, [messages]);
 
-  const handleSend = () => {
-    if (!input.trim()) return;
-
-    const currentUser = members.find(m => m.id === currentUserId) || members[0];
-    const newMessage: Message = {
-      id: Date.now().toString(),
-      senderId: currentUserId,
-      senderName: currentUser.name,
-      senderInitials: currentUser.initials,
-      senderColor: currentUser.color,
-      content: input,
-      timestamp: new Date().toISOString(),
-      time: 'Just now'
-    };
-
-    // Update both local state and global store
-    const updatedMessages = [...messages, newMessage];
-    setMessages(updatedMessages);
-    projectMessagesStore[projectId] = updatedMessages;
-    setInput('');
-
-    // Simulate another user typing after sending
-    setTimeout(() => {
-      const randomMember = members.filter(m => m.id !== currentUserId)[Math.floor(Math.random() * (members.length - 1))];
-      if (randomMember && Math.random() > 0.5) {
-        setIsTyping(true);
-        setTypingUser(randomMember.name);
-        
-        setTimeout(() => {
-          setIsTyping(false);
-          setTypingUser(null);
-        }, 2000);
-      }
-    }, 1000);
-  };
-
   const groupMessagesByDate = (messages: Message[]) => {
     const groups: { [key: string]: Message[] } = {};
     
     messages.forEach(message => {
-      const date = new Date(message.timestamp);
+      const date = new Date(message.sentAt);
       const today = new Date();
       const yesterday = new Date(today);
       yesterday.setDate(yesterday.getDate() - 1);
@@ -423,8 +229,6 @@ export default function Chat({ projectId, projectName, members, currentUserId, o
   };
 
   const messageGroups = groupMessagesByDate(messages);
-  const onlineMembers = members.filter(m => m.online);
-  const offlineMembers = members.filter(m => !m.online);
 
   return (
     <div className="flex h-[600px] bg-white rounded-lg shadow-lg overflow-hidden">
@@ -468,7 +272,8 @@ export default function Chat({ projectId, projectName, members, currentUserId, o
                 {/* Messages for this date */}
                 <div className="space-y-4">
                   {msgs.map((message, index) => {
-                    const isCurrentUser = message.senderId === currentUserId;
+                    const isCurrentUser = message.senderId === Number(currentUserId);
+                    console.log({ currentUserId });
                     const showAvatar = index === 0 || msgs[index - 1].senderId !== message.senderId;
 
                     return (
@@ -513,25 +318,6 @@ export default function Chat({ projectId, projectName, members, currentUserId, o
                 </div>
               </div>
             ))}
-
-            {/* Typing Indicator */}
-            {isTyping && typingUser && (
-              <div className="flex gap-3 items-center">
-                <Avatar className="w-8 h-8">
-                  <AvatarFallback className="bg-gray-300">
-                    <div className="w-2 h-2 bg-gray-600 rounded-full animate-bounce" />
-                  </AvatarFallback>
-                </Avatar>
-                <div className="bg-gray-100 rounded-2xl rounded-bl-sm px-4 py-3">
-                  <div className="flex gap-1">
-                    <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
-                    <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
-                    <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
-                  </div>
-                </div>
-                <span className="text-xs text-gray-500">{typingUser} is typing...</span>
-              </div>
-            )}
 
               <div ref={messagesEndRef} />
             </div>
