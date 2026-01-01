@@ -4,7 +4,7 @@ from fastapi import Cookie, APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
 
 from auth import ACTIVE_SESSIONS
-from databases import get_db
+from databases import get_db, db_dependency
 from sqlalchemy.orm import Session
 
 from models import User
@@ -20,6 +20,15 @@ class UserUpdate(BaseModel):
     location: Optional[str] = None
     bio: Optional[str] = None
 
+class CreateUser(BaseModel):
+    full_name: str
+    job_title: str
+    phone: str
+    location: str
+    bio: str
+    email: str
+    password: str
+    confirm_password: str
 
 def get_current_user_id(session_id: str = Cookie(None)):
     """Validates the session ID and returns the associated user_id."""
@@ -77,3 +86,40 @@ def update_user_info(user_info: UserUpdate, db: Session = Depends(get_db), curre
         return user_db
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+@router.post("/create_user", status_code=status.HTTP_201_CREATED)
+def create_user(new_user: CreateUser, db: db_dependency):
+    if not new_user.email:
+        raise HTTPException(status_code=400, detail="Email is required")
+    if not new_user.password:
+        raise HTTPException(status_code=400, detail="Password is required")
+    if not new_user.confirm_password:
+        raise HTTPException(status_code=400, detail="Confirm password is required")
+    if not new_user.full_name:
+        raise HTTPException(status_code=400, detail="Full name is required")
+    if not new_user.job_title:
+        raise HTTPException(status_code=400, detail="Job title is required")
+    if not new_user.phone:
+        raise HTTPException(status_code=400, detail="Phone number is required")
+    if not new_user.location:
+        raise HTTPException(status_code=400, detail="Location is required")
+    if not new_user.bio:
+        raise HTTPException(status_code=400, detail="Bio is required")
+
+    if new_user.password != new_user.confirm_password:
+        raise HTTPException(status_code=400, detail="Confirmed password is mismatch")
+
+    db_user = User(
+        email = new_user.email,
+        password = new_user.password,
+        full_name = new_user.full_name,
+        job_title = new_user.job_title,
+        phone = new_user.phone,
+        location = new_user.location,
+        bio = new_user.bio
+    )
+    db.add(db_user)
+    db.commit()
+    db.refresh(db_user)
+
+    return db_user

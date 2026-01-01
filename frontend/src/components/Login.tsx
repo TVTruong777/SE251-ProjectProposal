@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Card } from "./ui/card";
 import { Button } from "./ui/button";
 import { FolderKanban } from "lucide-react";
+import Register from "./Register";
 
 interface LoginProps {
   onLogin: (User: {
@@ -20,6 +21,11 @@ export default function Login({ onLogin }: LoginProps) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [showRegister, setShowRegister] = useState(false);
+
+  if (showRegister) {
+    return <Register onBack={() => setShowRegister(false)} />;
+  }
 
   const handleEmailPasswordLogin = async () => {
     try {
@@ -103,6 +109,17 @@ export default function Login({ onLogin }: LoginProps) {
           >
             Log In
           </Button>
+          <div className="mt-6 text-center">
+            <p className="text-sm text-gray-600">
+              Don't have an account?{" "}
+              <button
+                onClick={() => setShowRegister(true)}
+                className="text-blue-600 hover:underline font-medium"
+              >
+                Register here
+              </button>
+            </p>
+          </div>
         </div>
       </Card>
     </div>
