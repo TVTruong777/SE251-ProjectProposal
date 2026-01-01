@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
 from sqlalchemy.orm import Session
-from typing import List, Optional
+from typing import List, Optional, Any
 from datetime import datetime
 from pydantic import BaseModel
 import os
@@ -25,37 +25,34 @@ class SubmissionResponse(BaseModel):
     class Config:
         from_attributes = True
 
-
-@router.post("/task/{task_id}")
+@router.post("/task/{task_id}", response_model=SubmissionResponse)
 async def submit_task(
-    task_id: int,
-    comment: str = Form(...),
-    files: List[UploadFile] = File(default=[]),
-    db: Session = Depends(get_db),
-    current_user_id: int = Depends(get_current_user_id)
+        task_id: int,
+        comment: str = Form(...),
+        files: List[UploadFile] = File(None),
+        db: Session = Depends(get_db),
+        current_user_id: int = Depends(get_current_user_id)  # Remains unchanged
 ):
     """Submit a task with optional files"""
+    print("!!! INSIDE SUBMIT_TASK FUNCTION !!!")
     try:
+        # LOGGING FOR COOKIE DIAGNOSIS
         print(f"DEBUG: Submit task {task_id} by user {current_user_id}")
-        print(f"DEBUG: Comment: {comment}")
-        print(f"DEBUG: Files count: {len(files)}")
-        
-        # Check if task exists and user is assignee
+
+        # 1. Validate Task Existence and Authorization
         task = db.query(Task).filter(Task.task_id == task_id).first()
         if not task:
             raise HTTPException(status_code=404, detail="Task not found")
-        
-        print(f"DEBUG: Task found - assignee_id: {task.assignee_id}")
-        
+
         if task.assignee_id != current_user_id:
             raise HTTPException(status_code=403, detail="Not authorized to submit this task")
-        
-        # Check if already submitted
+
+        # 2. Check for existing submission
         existing_submission = db.query(Submission).filter(Submission.task_id == task_id).first()
         if existing_submission:
             raise HTTPException(status_code=400, detail="Task already has a submission")
-        
-        # Create submission
+
+        # 3. Create Submission Entry
         submission = Submission(
             task_id=task_id,
             status=SubmissionStatus.submitted,
@@ -64,57 +61,47 @@ async def submit_task(
         )
         db.add(submission)
         db.flush()
-        
-        print(f"DEBUG: Submission created with id: {submission.submission_id}")
-        
-        # Handle file uploads
+
+        # 4. Handle File Storage
         upload_dir = "uploads/submissions"
         os.makedirs(upload_dir, exist_ok=True)
-        print(f"DEBUG: Upload directory: {upload_dir}")
-        
+
         for file in files:
-            if file.filename:
-                print(f"DEBUG: Processing file: {file.filename}")
-                timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-                file_extension = os.path.splitext(file.filename)[1]
-                unique_filename = f"submission_{submission.submission_id}_{timestamp}_{file.filename}"
-                file_path = os.path.join(upload_dir, unique_filename)
+            if not file.filename:
+                continue
 
-                with open(file_path, "wb") as buffer:
-                    shutil.copyfileobj(file.file, buffer)
+            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+            unique_filename = f"sub_{submission.submission_id}_{timestamp}_{file.filename}"
+            file_path = os.path.join(upload_dir, unique_filename)
 
-                # Normalize URL to use forward slashes
-                url_path = "/" + file_path.replace(os.sep, "/")
+            with open(file_path, "wb") as buffer:
+                shutil.copyfileobj(file.file, buffer)
 
-                attachment = Attachment(
-                    name=file.filename,
-                    file_type=file.content_type or "application/octet-stream",
-                    file_size=os.path.getsize(file_path),
-                    file_url=url_path,
-                    uploaded_by=current_user_id,
-                    submission_id=submission.submission_id
-                )
-                db.add(attachment)
-        
+            # Attachment Database Entry
+            attachment = Attachment(
+                name=file.filename,
+                file_type=file.content_type or "application/octet-stream",
+                file_size=os.path.getsize(file_path),
+                file_url="/" + file_path.replace(os.sep, "/"),
+                uploaded_by=current_user_id,
+                submission_id=submission.submission_id
+            )
+            db.add(attachment)
+
         db.commit()
         db.refresh(submission)
-        
-        print(f"DEBUG: Submission successful!")
-        
+
         return {
             "message": "Task submitted successfully",
             "submission_id": submission.submission_id
         }
-        
-    except HTTPException:
-        raise
+
+    except HTTPException as e:
+        raise e
     except Exception as e:
         db.rollback()
-        print(f"ERROR: {str(e)}")
-        import traceback
-        traceback.print_exc()
-        raise HTTPException(status_code=500, detail=f"Failed to submit task: {str(e)}")
-
+        print(f"CRITICAL ERROR: {str(e)}")
+        raise HTTPException(status_code=500, detail="Internal Server Error during submission")
 
 @router.get("/task/{task_id}")
 def get_task_submission(
@@ -161,7 +148,7 @@ def review_submission(
     status: str = Form(...),  # approved/rejected
     feedback: str = Form(default=""),
     db: Session = Depends(get_db),
-    current_user_id: int = Depends(get_current_user_id)
+    current_user_id: Any = Depends(get_current_user_id)
 ):
     """Approve or reject a submission (admin/project owner only)"""
     try:

@@ -58,8 +58,8 @@ def login(credentials: LoginDto, db: Session = Depends(get_db)):
         key="session_id",
         value=session_id,
         httponly=True,  # Prevents JS access
-        secure=False,  # Set to True if you are running over HTTPS
-        samesite='Lax',
+        secure=True,  # Set to True if you are running over HTTPS
+        samesite='none',
         path="/",
     )
 

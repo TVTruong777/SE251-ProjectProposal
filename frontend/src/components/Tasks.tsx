@@ -277,33 +277,43 @@ export default function Tasks() {
 
   const handleViewSubmission = async (task: FrontendTask) => {
     setSelectedTask(task);
-    
-    // Fetch submission if exists
+
     try {
-      const response = await axios.get(`${SUBMISSION_API}/task/${task.task_id}`, {
-        withCredentials: true
-      });
-      
-      if (response.data) {
-        // Update task with submission data
-        task.submission = {
-          id: response.data.submission_id.toString(),
-          submittedAt: new Date(response.data.submitted_at).toLocaleString(),
-          status: response.data.status as any,
-          comment: response.data.comment || '',
-          files: response.data.attachments.map((att: any) => ({
-            id: att.attachment_id.toString(),
-            name: att.name,
-            size: `${(att.file_size / 1024).toFixed(2)} KB`,
-            type: att.file_type
-          })),
-          feedback: response.data.feedback
-        };
+      const response = await fetch(`${SUBMISSION_API}/task/${task.task_id}`, {
+        method: "GET",
+        credentials: "include"
+      } as RequestInit);
+
+      if (response.ok) {
+        const data = await response.json();
+
+        if (data) {
+          // Map Backend dictionary to Frontend Submission Interface
+          const mappedSubmission: Submission = {
+            id: data.submission_id.toString(),
+            submittedAt: new Date(data.submitted_at).toLocaleString(),
+            status: data.status, // e.g., "submitted", "approved"
+            comment: data.comment || '',
+            feedback: data.feedback || '',
+            files: (data.attachments || []).map((att: any) => ({
+              id: att.attachment_id.toString(),
+              name: att.name,
+              size: `${(att.file_size / 1024).toFixed(2)} KB`,
+              type: att.file_type
+            }))
+          };
+
+          // Update the selected task state so the Dialog renders the data
+          setSelectedTask(prev => prev ? { ...prev, submission: mappedSubmission } : null);
+        } else {
+          // Case: Backend returned 200 but body is null (no submission yet)
+          setSelectedTask(prev => prev ? { ...prev, submission: undefined } : null);
+        }
       }
     } catch (error) {
-      console.error('Failed to fetch submission:', error);
+      console.error('Fetch Error:', error);
     }
-    
+
     setIsSubmissionDialogOpen(true);
   };
 
@@ -316,54 +326,40 @@ export default function Tasks() {
 
     setIsSubmitting(true);
     try {
-      console.log('=== SUBMISSION START ===');
-      console.log('Task ID:', selectedTask.task_id);
-      console.log('Comment:', submissionComment);
-      console.log('Files count:', submissionFiles.length);
-      console.log('Files:', submissionFiles);
-      console.log('Cookies:', document.cookie);
-
       const formData = new FormData();
-      formData.append('comment', submissionComment);
+      formData.append('comment', submissionComment); // Matches FastAPI comment: str = Form(...)
 
-      // Add files
-      submissionFiles.forEach((file, index) => {
-        console.log(`Adding file ${index + 1}:`, file.name, file.size, file.type);
-        formData.append('files', file);
+      submissionFiles.forEach((file) => {
+        formData.append('files', file); // Matches FastAPI files: List[UploadFile] = File(...)
       });
 
-      console.log('FormData entries:');
-      for (let pair of formData.entries()) {
-        console.log(pair[0], pair[1]);
-      }
-
-      const response = await axios.post(
-        `http://127.0.0.1:8000/api/submission/task/${selectedTask.task_id}`,
-        formData,
+      const response = await fetch(
+        `${SUBMISSION_API}/task/${selectedTask.task_id}`,
         {
-          headers: { 'Content-Type': 'multipart/form-data' },
-          withCredentials: true
-        }
+          method: "POST",
+          body: formData,
+          credentials: "include"
+        } as RequestInit
       );
 
-      console.log('Submit response:', response.data);
-      console.log('=== SUBMISSION SUCCESS ===');
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.detail || 'Submission failed');
+      }
 
-      alert('Task submitted successfully!');
-      setIsSubmissionDialogOpen(false);
+      const result = await response.json();
+      alert('Submitted successfully!');
+
+      // Reset submission states
       setSubmissionComment("");
       setSubmissionFiles([]);
+      setIsSubmissionDialogOpen(false);
 
-      // Refresh tasks
+      // Refresh page to sync all submission badges
       window.location.reload();
+
     } catch (error: any) {
-      console.error('=== SUBMISSION ERROR ===');
-      console.error('Error object:', error);
-      console.error('Error response:', error.response);
-      console.error('Error status:', error.response?.status);
-      console.error('Error data:', error.response?.data);
-      const errorMsg = error.response?.data?.detail || error.message || 'Failed to submit task';
-      alert(`Error: ${errorMsg}`);
+      alert(`Submission Error: ${error.message}`);
     } finally {
       setIsSubmitting(false);
     }
