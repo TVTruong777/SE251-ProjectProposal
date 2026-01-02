@@ -29,7 +29,7 @@ import {
   Trash2,
   Mail,
 } from "lucide-react";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 
 interface Member {
   id: string;
@@ -47,12 +47,11 @@ interface Project {
   id: string;
   name: string;
   members: Member[];
+  memberCount?: number;
 }
 
 export default function Edit() {
-  const [selectedProject, setSelectedProject] = useState<
-    string | null
-  >("1");
+  const [selectedProject, setSelectedProject] = useState<string | null>(null);
   const [isInviteDialogOpen, setIsInviteDialogOpen] =
     useState(false);
   const [inviteEmail, setInviteEmail] = useState("");
@@ -60,92 +59,7 @@ export default function Edit() {
     "admin" | "editor" | "viewer"
   >("viewer");
 
-  const [projects, setProjects] = useState<Project[]>([
-    {
-      id: "1",
-      name: "BTL Giải Tích 2",
-      members: [
-        {
-          id: "1",
-          name: "Nguyễn Thị Bông",
-          email: "bongbong@example.com",
-          initials: "JD",
-          role: "admin",
-          color: "bg-blue-500",
-          canEdit: true,
-          canDelete: true,
-          canInvite: true,
-        },
-        {
-          id: "2",
-          name: "Bùi Thị Bông",
-          email: "bongbongbong@example.com",
-          initials: "SS",
-          role: "editor",
-          color: "bg-purple-500",
-          canEdit: true,
-          canDelete: false,
-          canInvite: false,
-        },
-        {
-          id: "3",
-          name: "Phan Thị Bông",
-          email: "mike.johnson@example.com",
-          initials: "MJ",
-          role: "viewer",
-          color: "bg-green-500",
-          canEdit: false,
-          canDelete: false,
-          canInvite: false,
-        },
-      ],
-    },
-    {
-      id: "3",
-      name: "BachKhoa Hackathon",
-      members: [
-        {
-          id: "4",
-          name: "Emily Chen",
-          email: "emily.chen@example.com",
-          initials: "EC",
-          role: "admin",
-          color: "bg-orange-500",
-          canEdit: true,
-          canDelete: true,
-          canInvite: true,
-        },
-        {
-          id: "5",
-          name: "David Lee",
-          email: "david.lee@example.com",
-          initials: "DL",
-          role: "editor",
-          color: "bg-indigo-500",
-          canEdit: true,
-          canDelete: false,
-          canInvite: false,
-        },
-      ],
-    },
-    {
-      id: "5",
-      name: "Kế hoạch đi dã ngoại",
-      members: [
-        {
-          id: "6",
-          name: "Alex Brown",
-          email: "alex.brown@example.com",
-          initials: "AB",
-          role: "admin",
-          color: "bg-pink-500",
-          canEdit: true,
-          canDelete: true,
-          canInvite: true,
-        },
-      ],
-    },
-  ]);
+  const [projects, setProjects] = useState<Project[]>([]);
 
   const selectedProjectData = projects.find(
     (p) => p.id === selectedProject,
@@ -157,8 +71,9 @@ export default function Edit() {
     permission: string,
     value: boolean,
   ) => {
-    setProjects(
-      projects.map((project) => {
+    // Optimistic UI update
+    setProjects((prev) =>
+      prev.map((project) => {
         if (project.id === projectId) {
           return {
             ...project,
@@ -173,103 +88,220 @@ export default function Edit() {
         return project;
       }),
     );
-  };
 
-  const updateMemberRole = (
-    projectId: string,
-    memberId: string,
-    newRole: "admin" | "editor" | "viewer",
-  ) => {
-    setProjects(
-      projects.map((project) => {
+    // Send update to backend
+    const body: any = {};
+    if (permission === "canEdit") body.can_edit = value;
+    if (permission === "canDelete") body.can_delete = value;
+    if (permission === "canInvite") body.can_invite = value;
+
+    fetch(`/api/project/${projectId}/member/${memberId}`, {
+      method: "PUT",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }).then((res) => {
+      if (!res.ok) {
+        // rollback on error
+        setProjects((prev) => prev.map((project) => {
+          if (project.id === projectId) {
+            return {
+              ...project,
+              members: project.members.map((member) => {
+                if (member.id === memberId) {
+                  return { ...member, [permission]: !value };
+                }
+                return member;
+              }),
+            };
+          }
+          return project;
+        }));
+        console.error('Failed to update member permission');
+      }
+    }).catch((err) => {
+      setProjects((prev) => prev.map((project) => {
         if (project.id === projectId) {
           return {
             ...project,
             members: project.members.map((member) => {
               if (member.id === memberId) {
-                // Set default permissions based on role
-                const permissions = {
-                  admin: {
-                    canEdit: true,
-                    canDelete: true,
-                    canInvite: true,
-                  },
-                  editor: {
-                    canEdit: true,
-                    canDelete: false,
-                    canInvite: false,
-                  },
-                  viewer: {
-                    canEdit: false,
-                    canDelete: false,
-                    canInvite: false,
-                  },
-                };
-                return {
-                  ...member,
-                  role: newRole,
-                  ...permissions[newRole],
-                };
+                return { ...member, [permission]: !value };
               }
               return member;
             }),
           };
         }
         return project;
-      }),
-    );
+      }));
+      console.error(err);
+    });
+
+  };
+  const updateMemberRole = (
+    projectId: string,
+    memberId: string,
+    newRole: "admin" | "editor" | "viewer",
+  ) => {
+    // Optimistic UI
+    setProjects((prev) => prev.map((project) => {
+      if (project.id === projectId) {
+        return {
+          ...project,
+          members: project.members.map((member) => {
+            if (member.id === memberId) {
+              const perms = newRole === 'admin' ? { canEdit: true, canDelete: true, canInvite: true }
+                : newRole === 'editor' ? { canEdit: true, canDelete: false, canInvite: false }
+                : { canEdit: false, canDelete: false, canInvite: false };
+              return { ...member, role: newRole, ...perms };
+            }
+            return member;
+          }),
+        };
+      }
+      return project;
+    }));
+
+    // Persist to backend
+    fetch(`/api/project/${projectId}/member/${memberId}`, {
+      method: "PUT",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ role: newRole }),
+    }).then((res) => {
+      if (!res.ok) console.error('Failed to update role');
+    }).catch((err) => console.error(err));
   };
 
   const removeMember = (
     projectId: string,
     memberId: string,
   ) => {
-    setProjects(
-      projects.map((project) => {
-        if (project.id === projectId) {
-          return {
-            ...project,
-            members: project.members.filter(
-              (member) => member.id !== memberId,
-            ),
-          };
-        }
-        return project;
-      }),
-    );
+    // Optimistic remove
+    const prevProjects = projects.slice();
+    setProjects((prev) => prev.map((project) => {
+      if (project.id === projectId) {
+        return { ...project, members: project.members.filter(m => m.id !== memberId) };
+      }
+      return project;
+    }));
+
+    fetch(`/api/project/${projectId}/member/${memberId}`, {
+      method: 'DELETE',
+      credentials: 'include'
+    }).then(res => {
+      if (!res.ok) {
+        // rollback
+        setProjects(prevProjects);
+        console.error('Failed to remove member');
+      }
+    }).catch(err => { setProjects(prevProjects); console.error(err); });
   };
 
   const handleInviteMember = () => {
     if (!selectedProject || !inviteEmail) return;
 
-    const newMember: Member = {
-      id: Date.now().toString(),
-      name: inviteEmail.split("@")[0],
-      email: inviteEmail,
-      initials: inviteEmail.substring(0, 2).toUpperCase(),
-      role: inviteRole,
-      color: "bg-gray-500",
-      canEdit: inviteRole !== "viewer",
-      canDelete: inviteRole === "admin",
-      canInvite: inviteRole === "admin",
-    };
+    fetch('/api/invitation', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ project_id: Number(selectedProject), invited_email: inviteEmail, target_role: inviteRole })
+    }).then(async res => {
+      if (res.status === 401) {
+        alert('Session expired or not authenticated. Please log in again.');
+        localStorage.removeItem('userEmail');
+        localStorage.removeItem('userName');
+        window.location.reload();
+        return;
+      }
 
-    setProjects(
-      projects.map((project) => {
-        if (project.id === selectedProject) {
-          return {
-            ...project,
-            members: [...project.members, newMember],
-          };
-        }
-        return project;
-      }),
-    );
-
-    setInviteEmail("");
-    setInviteRole("viewer");
-    setIsInviteDialogOpen(false);
+      if (!res.ok) {
+        const err = await res.json().catch(()=>({detail:'Invite failed'}));
+        throw new Error(err.detail || 'Invite failed');
+      }
+      alert('Invitation sent');
+      setInviteEmail('');
+      setInviteRole('viewer');
+      setIsInviteDialogOpen(false);
+    }).catch(err => {
+      console.error(err);
+      alert(`Failed to send invite: ${err.message}`);
+    });
   };
+
+  // Fetch projects on mount
+  useEffect(() => {
+    const loadProjects = async () => {
+      try {
+        const res = await fetch('/api/project/get_my_project', { credentials: 'include' });
+        if (!res.ok) return;
+        const data = await res.json();
+        const mapped: Project[] = data.map((p: any) => ({ id: String(p.project_id), name: p.name, members: [], memberCount: p.member_count }));
+        setProjects(mapped);
+        if (mapped.length > 0) {
+          const firstId = mapped[0].id;
+          setSelectedProject(firstId);
+
+          // Preload team for the first project so UI shows members on first render
+          try {
+            const teamRes = await fetch(`/api/project/project/${firstId}/team`, { credentials: 'include' });
+            if (teamRes && teamRes.ok) {
+              const teamData = await teamRes.json();
+              setProjects((prev) => prev.map(p => p.id === firstId ? {
+                ...p,
+                members: teamData.map((m: any) => ({
+                  id: String(m.user_id),
+                  name: m.full_name,
+                  email: m.email,
+                  initials: (m.full_name || m.email || '??').substring(0,2).toUpperCase(),
+                  role: m.role,
+                  color: 'bg-gray-500',
+                  canEdit: !!m.can_edit,
+                  canDelete: !!m.can_delete,
+                  canInvite: !!m.can_invite,
+                })),
+                memberCount: teamData.length
+              } : p));
+            }
+          } catch (err) {
+            console.error('Failed to preload team for first project', err);
+          }
+        }
+      } catch (err) {
+        console.error('Failed to load projects', err);
+      }
+    };
+    loadProjects();
+  }, []);
+
+  // Load team when selectedProject changes
+  useEffect(() => {
+    if (!selectedProject) return;
+    const loadTeam = async () => {
+      try {
+        const res = await fetch(`/api/project/project/${selectedProject}/team`, { credentials: 'include' });
+        if (!res.ok) return;
+        const data = await res.json();
+        setProjects(prev => prev.map(p => p.id === selectedProject ? {
+          ...p,
+          members: data.map((m: any) => ({
+            id: String(m.user_id),
+            name: m.full_name,
+            email: m.email,
+            initials: (m.full_name || m.email || '??').substring(0,2).toUpperCase(),
+            role: m.role,
+            color: 'bg-gray-500',
+            canEdit: !!m.can_edit,
+            canDelete: !!m.can_delete,
+            canInvite: !!m.can_invite,
+          }))
+        } : p));
+      } catch (err) {
+        console.error('Failed to load team', err);
+      }
+    };
+    loadTeam();
+  }, [selectedProject]);
 
   const getRoleBadgeColor = (role: string) => {
     switch (role) {
@@ -313,7 +345,9 @@ export default function Edit() {
               >
                 <p className="text-gray-900">{project.name}</p>
                 <p className="text-gray-600 text-sm mt-1">
-                  {project.members.length} members
+                  {project.members && project.members.length > 0
+                    ? project.members.length
+                    : project.memberCount || 0} members
                 </p>
               </button>
             ))}

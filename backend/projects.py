@@ -8,11 +8,20 @@ from typing import List
 from sqlalchemy.orm import Session
 
 from invitations import InvitationCreate
-from databases import db_dependency
+from databases import db_dependency, get_db
 from models import Project, User, ProjectMembers, Invitation
 from users import get_current_user_id, get_user_info
 
 router = APIRouter(prefix="/api/project", tags=["Project"])
+
+
+class ProjectMemberUpdate(BaseModel):
+    role: Optional[str] = None
+    can_edit: Optional[bool] = None
+    can_delete: Optional[bool] = None
+    can_invite: Optional[bool] = None
+
+
 
 class ProjectCreate(BaseModel):
     name: str
@@ -314,3 +323,105 @@ def get_project_team(
         raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to fetch team members: {str(e)}")
+
+
+@router.put("/{project_id}/member/{user_id}")
+def update_project_member(
+    project_id: int,
+    user_id: int,
+    update: ProjectMemberUpdate,
+    db: db_dependency,
+    current_user_id: int = Depends(get_current_user_id)
+):
+    """Update a member's role/permissions. Only project admins can perform this."""
+    try:
+        # Check caller is admin for this project
+        caller_pm = db.query(ProjectMembers).filter(
+            ProjectMembers.project_id == project_id,
+            ProjectMembers.user_id == current_user_id
+        ).first()
+
+        if not caller_pm or (hasattr(caller_pm.role, 'value') and caller_pm.role.value != 'admin'):
+            raise HTTPException(status_code=403, detail="Only project admins can update member permissions")
+
+        pm = db.query(ProjectMembers).filter(
+            ProjectMembers.project_id == project_id,
+            ProjectMembers.user_id == user_id
+        ).first()
+
+        if not pm:
+            raise HTTPException(status_code=404, detail="Project member not found")
+
+        # Apply updates
+        if update.role:
+            from models import MemberRole
+            try:
+                pm.role = MemberRole(update.role)
+            except Exception:
+                pass
+        if update.can_edit is not None:
+            pm.can_edit = update.can_edit
+        if update.can_delete is not None:
+            pm.can_delete = update.can_delete
+        if update.can_invite is not None:
+            pm.can_invite = update.can_invite
+
+        db.commit()
+        db.refresh(pm)
+
+        return {
+            "message": "Member updated",
+            "member": {
+                "project_id": pm.project_id,
+                "user_id": pm.user_id,
+                "role": pm.role.value if hasattr(pm.role, 'value') else str(pm.role),
+                "can_edit": pm.can_edit,
+                "can_delete": pm.can_delete,
+                "can_invite": pm.can_invite
+            }
+        }
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.delete("/{project_id}/member/{user_id}")
+def remove_project_member(
+    project_id: int,
+    user_id: int,
+    db: db_dependency,
+    current_user_id: int = Depends(get_current_user_id)
+):
+    """Remove a member from a project. Only admins can remove others."""
+    try:
+        caller_pm = db.query(ProjectMembers).filter(
+            ProjectMembers.project_id == project_id,
+            ProjectMembers.user_id == current_user_id
+        ).first()
+
+        # Allow user to remove self OR admins to remove others
+        if current_user_id != user_id:
+            if not caller_pm or (hasattr(caller_pm.role, 'value') and caller_pm.role.value != 'admin'):
+                raise HTTPException(status_code=403, detail="Only project admins can remove other members")
+
+        pm = db.query(ProjectMembers).filter(
+            ProjectMembers.project_id == project_id,
+            ProjectMembers.user_id == user_id
+        ).first()
+
+        if not pm:
+            raise HTTPException(status_code=404, detail="Project member not found")
+
+        db.delete(pm)
+        db.commit()
+
+        return {"message": "Member removed"}
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(status_code=500, detail=str(e))

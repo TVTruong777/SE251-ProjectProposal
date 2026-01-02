@@ -41,6 +41,12 @@ export default function Login({ onLogin }: LoginProps) {
 
       const data = await response.json();
 
+      // Validate backend response before storing/use
+      const validString = (s: any) => typeof s === 'string' && s.trim() !== '' && s !== 'undefined';
+      if (!data || !validString(data.email) || !validString(data.username)) {
+        throw new Error('Invalid login response from server');
+      }
+
       // backend returns: message, email, username
       localStorage.setItem('userEmail', data.email);
       localStorage.setItem('userName', data.username);

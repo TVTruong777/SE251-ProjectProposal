@@ -175,7 +175,7 @@ def delete_task(task_id: int, db: db_dependency, current_user_id: int = Depends(
         ProjectMembers.project_id == t.project_id,
         ProjectMembers.user_id == current_user_id
     ).first()
-    if not member or member.role != 'admin':
+    if not member or (hasattr(member.role, 'value') and member.role.value != 'admin'):
         raise HTTPException(status_code=403, detail="Not authorized to delete task")
     db.delete(t)
     db.commit()

@@ -167,7 +167,7 @@ def review_submission(
             ProjectMembers.user_id == current_user_id
         ).first()
         
-        if not member or member.role not in ['admin', 'editor']:
+        if not member or (hasattr(member.role, 'value') and member.role.value not in ['admin', 'editor']):
             raise HTTPException(status_code=403, detail="Not authorized to review submissions")
         
         # Update submission

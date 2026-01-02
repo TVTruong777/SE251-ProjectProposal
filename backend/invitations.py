@@ -7,7 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session # Assuming db_dependency returns a Session
 
 from databases import db_dependency
-from models import Project, User, Invitation, ProjectMembers # Assuming ProjectMembers is your junction table
+from models import Project, User, Invitation, ProjectMembers, MemberRole # Assuming ProjectMembers is your junction table
 from users import get_current_user_id, get_user_info
 import enum
 
@@ -43,7 +43,9 @@ class InvitationDisplay(BaseModel):
 
 # --- Utility Function ---
 
-def add_user_to_project(project_id: int, user_id: int, db: db_dependency):
+def add_user_to_project(project_id: int, user_id: int, db: db_dependency, role: Optional[str] = None,
+                        can_edit: Optional[bool] = None, can_delete: Optional[bool] = None,
+                        can_invite: Optional[bool] = None):
     """
     Creates an entry in the ProjectMembers association table.
     """
@@ -56,9 +58,34 @@ def add_user_to_project(project_id: int, user_id: int, db: db_dependency):
         if existing_membership:
             return existing_membership
 
+        # Determine role/permissions defaults based on provided role or viewer
+        resolved_role = MemberRole.viewer
+        if role:
+            try:
+                resolved_role = MemberRole(role) if not isinstance(role, MemberRole) else role
+            except Exception:
+                resolved_role = MemberRole.viewer
+
+        # Default permissions by role if not explicitly provided
+        if can_edit is None or can_delete is None or can_invite is None:
+            if resolved_role == MemberRole.admin:
+                default_can_edit, default_can_delete, default_can_invite = True, True, True
+            elif resolved_role == MemberRole.editor:
+                default_can_edit, default_can_delete, default_can_invite = True, False, False
+            else:
+                default_can_edit, default_can_delete, default_can_invite = False, False, False
+
+            can_edit = default_can_edit if can_edit is None else can_edit
+            can_delete = default_can_delete if can_delete is None else can_delete
+            can_invite = default_can_invite if can_invite is None else can_invite
+
         new_membership = ProjectMembers(
             project_id=project_id,
             user_id=user_id,
+            role=resolved_role,
+            can_edit=can_edit,
+            can_delete=can_delete,
+            can_invite=can_invite,
             joined_at=datetime.now()
         )
 
@@ -90,6 +117,17 @@ def create_invitation(
     current_user_id: int = Depends(get_current_user_id)
 ):
     user_info = get_user_info(current_user_id, db)
+
+    # Server-side check: inviter must have invite permission in the project
+    pm = db.query(ProjectMembers).filter(
+        ProjectMembers.project_id == invitation_create.project_id,
+        ProjectMembers.user_id == user_info.user_id
+    ).first()
+
+    if not pm or not pm.can_invite:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,
+                            detail="You do not have permission to invite members to this project")
+
     invitation_data = invitation_create.model_dump()
     invitation_data["invited_by"] = user_info.user_id
 
@@ -189,7 +227,14 @@ def response_invitation(
         db.refresh(db_invitation)
 
         if response.status == 'accepted':
-            add_user_to_project(db_invitation.project_id, current_user_id, db)
+            # When accepting, grant membership with role & permissions based on the invitation's target_role
+            target_role = None
+            try:
+                target_role = db_invitation.target_role.value if db_invitation.target_role is not None else None
+            except Exception:
+                target_role = None
+
+            add_user_to_project(db_invitation.project_id, current_user_id, db, role=target_role)
 
         return db_invitation
 

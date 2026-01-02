@@ -39,15 +39,44 @@ export default function App() {
 
   // Load user from localStorage on mount
   useEffect(() => {
-    const savedUserEmail = localStorage.getItem('userEmail');
-    const savedUserName = localStorage.getItem('userName');
-    if (savedUserEmail && savedUserName) {
-      setUser({
-        name: savedUserName,
-        email: savedUserEmail,
-        avatar: `https://ui-avatars.com/api/?name=${encodeURIComponent(savedUserName)}&background=random`,
-      });
-    }
+    const initUserFromStorage = async () => {
+      const savedUserEmail = localStorage.getItem('userEmail');
+      const savedUserName = localStorage.getItem('userName');
+
+      // Guard against literal string "undefined" stored in localStorage
+      const isValidString = (s: string | null) => s !== null && s !== 'undefined' && s !== '';
+
+      if (!isValidString(savedUserEmail) || !isValidString(savedUserName)) {
+        // Nothing useful stored
+        localStorage.removeItem('userEmail');
+        localStorage.removeItem('userName');
+        return;
+      }
+
+      // Verify server-side session is still valid and get canonical user info
+      try {
+        const res = await fetch('/api/user/me', { credentials: 'include' });
+        if (!res.ok) {
+          // server doesn't recognize a session — clear stored values
+          localStorage.removeItem('userEmail');
+          localStorage.removeItem('userName');
+          return;
+        }
+        const serverUser = await res.json();
+        const name = serverUser.full_name || savedUserName;
+        const email = serverUser.email || savedUserEmail;
+        setUser({
+          name,
+          email,
+          avatar: `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=random`,
+        });
+      } catch (err) {
+        localStorage.removeItem('userEmail');
+        localStorage.removeItem('userName');
+      }
+    };
+
+    initUserFromStorage();
   }, []);
 
   // Fetch unread notification count
