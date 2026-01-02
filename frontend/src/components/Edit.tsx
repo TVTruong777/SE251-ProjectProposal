@@ -201,7 +201,7 @@ export default function Edit() {
   const handleInviteMember = () => {
     if (!selectedProject || !inviteEmail) return;
 
-    fetch('/api/invitation', {
+    fetch('/api/invitation/', {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
