@@ -6,7 +6,7 @@ import Register from "./Register";
 
 interface LoginProps {
   onLogin: (User: {
-    full_name: string;
+    name: string;
     email: string;
     avatar_url?: string;
     phone?: string;
@@ -45,7 +45,7 @@ export default function Login({ onLogin }: LoginProps) {
       localStorage.setItem('userEmail', data.email);
       localStorage.setItem('userName', data.username);
       onLogin({
-        full_name: data.username, // frontend requires name
+        name: data.username,
         email: data.email,
       });
     } catch (err: any) {
