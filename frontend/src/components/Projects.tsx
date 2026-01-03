@@ -154,6 +154,9 @@ export default function Projects() {
   const [attachmentFile, setAttachmentFile] = useState<File | null>(null);
   const [isUploadingAttachment, setIsUploadingAttachment] = useState(false);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [isTaskDialogOpen, setIsTaskDialogOpen] = useState(false);
+  const [projectTasks, setProjectTasks] = useState([]); // Store tasks for the selected project
+    const [newTask, setNewTask] = useState({ title: '', assignee_id: '', priority: 'medium' });
 
   // Fetch current user ID
   useEffect(() => {
@@ -332,67 +335,59 @@ export default function Projects() {
   }, []);
 
   const handleProjectClick = async (project: DisplayProject) => {
-    setIsLoading(true);
-    setError(null);
-    try {
-        const detailResponse = await fetch(
-            `${API_BASE_URL}/get_project_detail/${project.id}`,{
-              method: "GET",
-              credentials: "include"
-            }
-        );
+      setIsLoading(true);
+      try {
+        // 1. Fetch project details
+        const detailResponse = await fetch(`${API_BASE_URL}/get_project_detail/${project.id}`, {
+          credentials: 'include'
+        });
 
-        if (!detailResponse.ok) {
-            const errorBody = await detailResponse.json();
-            throw new Error(errorBody.detail || "Failed to fetch project details.");
-        }
-
+        if (!detailResponse.ok) throw new Error("Failed to fetch details");
         const data: ProjectDetailsResponse = await detailResponse.json();
 
-        // 4. Transform the API detail response into the unified client Project interface
-        const fullProject: Project = {
-            id: String(data.summary.id),
-            name: data.summary.name,
-            description: data.summary.description,
-            // 🚨 FIX 1: Ensure progress defaults to 0 if the API returns null/undefined
-            progress: data.summary.progress_percent || 0,
-            status: data.summary.status,
-            role: project.role,
-            deadline: data.summary.deadline,
+        // 2. Fetch tasks for this project (using your new backend endpoint)
+        await fetchTasks(project.id);
 
-            // Map the nested data
-            tasks: {
-                total: data.task_summary.total_tasks || 0, // Also good to default tasks
-                completed: data.task_summary.completed_tasks || 0,
-            },
-            members: data.team_progress.map(m => ({
-                id: String(m.user_id),
-                name: m.full_name,
-                initials: m.full_name.split(' ').map(n => n[0]).join('').toUpperCase(), // Create initials
-                role: m.role,
-                completed_tasks: m.completed_tasks || 0,
-                total_assigned_tasks: m.total_assigned_tasks || 0,
-                color: "bg-gray-500", // You'll need a logic to assign colors
-            })),
-            attachments: data.attachments.map(a => ({
-                id: String(a.attachment_id),
-                name: a.file_name,
-                type: a.file_type as Attachment['type'], // Type casting
-                size: a.file_size,
-                uploadedBy: a.uploaded_by_name,
-                uploadedAt: a.uploaded_at,
-            })),
+        // 3. Map with Safety Checks (Prevents white screen if data is missing)
+        const fullProject: Project = {
+          id: String(data.summary.id),
+          name: data.summary.name || "Untitled",
+          description: data.summary.description || "",
+          progress: data.summary.progress_percent || 0,
+          status: data.summary.status || "active",
+          role: project.role,
+          deadline: data.summary.deadline || "",
+          tasks: {
+            total: data.task_summary?.total_tasks || 0,
+            completed: data.task_summary?.completed_tasks || 0,
+          },
+          members: (data.team_progress || []).map(m => ({
+            id: String(m.user_id),
+            name: m.full_name || "Unknown",
+            initials: m.full_name ? m.full_name.split(' ').map(n => n[0]).join('').toUpperCase() : "?",
+            role: m.role || "member",
+            completed_tasks: m.completed_tasks || 0,
+            total_assigned_tasks: m.total_assigned_tasks || 0,
+            color: "bg-blue-500",
+          })),
+          attachments: (data.attachments || []).map(a => ({
+            id: String(a.attachment_id),
+            name: a.file_name,
+            type: a.file_type as any,
+            size: String(a.file_size),
+            uploadedBy: a.uploaded_by_name,
+            uploadedAt: a.uploaded_at,
+          })),
         };
 
         setSelectedProject(fullProject);
         setIsDialogOpen(true);
-
-    } catch (err) {
-        setError(`Error fetching details: ${(err as Error).message}`);
+      } catch (err) {
         console.error(err);
-    } finally {
+        alert("Could not load project details.");
+      } finally {
         setIsLoading(false);
-    }
+      }
   };
 
   if (isLoading) return <div>Loading projects...</div>;
@@ -699,6 +694,87 @@ export default function Projects() {
     ...addedNewMembers,
   ];
 
+  // Fetch tasks for the project
+  const fetchTasks = async (projectId) => {
+  try {
+    // Note the corrected URL path to match your backend @router.get
+    const response = await fetch(`/api/task/projects/${projectId}/tasks`, {
+      credentials: 'include'
+    });
+
+    if (!response.ok) throw new Error("Failed to fetch tasks");
+
+    const data = await response.json();
+    // Ensure data is always an array to prevent .map() crashes
+    setProjectTasks(Array.isArray(data) ? data : []);
+  } catch (err) {
+    console.error("Task fetch error:", err);
+    setProjectTasks([]); // Fallback to empty list
+  }
+};
+
+    // Create a new task
+    const handleCreateTask = async () => {
+      const response = await fetch('/api/task/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...newTask,
+          project_id: selectedProject.id,
+          due_date: new Date().toISOString() // Or from a date picker
+        }),
+        credentials: 'include'
+      });
+
+      if (response.ok) {
+        fetchTasks(selectedProject.id); // Refresh list
+        setIsTaskDialogOpen(false);
+      }
+    };
+  const handleDeleteTask = async (taskId: number) => {
+      if (!window.confirm("Are you sure you want to delete this task?")) return;
+
+      try {
+        const response = await fetch(`/api/task/${taskId}`, {
+          method: 'DELETE',
+          credentials: 'include'
+        });
+
+        if (response.ok) {
+          // Refresh the list
+          setProjectTasks(prev => prev.filter((t: any) => t.task_id !== taskId));
+        } else {
+          alert("Failed to delete task");
+        }
+      } catch (err) {
+        console.error("Delete error:", err);
+      }
+  };
+
+  const handleToggleTaskStatus = async (task: any) => {
+      const newStatus = task.status === 'completed' ? 'pending' : 'completed';
+
+      try {
+        const response = await fetch(`/api/task/${task.task_id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            ...task,
+            status: newStatus
+          }),
+          credentials: 'include'
+        });
+
+        if (response.ok) {
+          // Refresh local state to show the checkmark immediately
+          setProjectTasks(prev => prev.map((t: any) =>
+            t.task_id === task.task_id ? { ...t, status: newStatus } : t
+          ));
+        }
+      } catch (err) {
+        console.error("Update error:", err);
+      }
+    };
 
   return (
     <div className="space-y-6">
@@ -1081,6 +1157,57 @@ export default function Projects() {
                   />
                 </div>
 
+                {/* --- NEW TASK SECTION (INSERT THIS HERE) --- */}
+                <div className="border-t border-gray-200 pt-6">
+                <div className="flex items-center justify-between mb-4">
+                  <div className="flex items-center gap-2">
+                    <TrendingUp className="w-5 h-5 text-green-600" />
+                    <h4 className="font-semibold text-gray-900">Project Tasks</h4>
+                    <Badge variant="secondary">{projectTasks.length}</Badge>
+                  </div>
+                  <Button
+                    size="sm"
+                    onClick={(e) => {
+                      e.stopPropagation(); // Prevents dialog conflicts
+                      setIsTaskDialogOpen(true);
+                    }}
+                    className="bg-green-600 hover:bg-green-700 h-8 gap-1 text-black"
+                  >
+                    + New Task
+                  </Button>
+                </div>
+
+                <div className="space-y-2 max-h-48 overflow-y-auto pr-2">
+                  {projectTasks.map((task: any) => (
+                    <div key={task.task_id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg border border-gray-100">
+                      <div className="flex items-center gap-3">
+                        {/* ADD THIS CHECKBOX FOR UPDATING */}
+                        <Checkbox
+                          checked={task.status === 'completed'}
+                          onCheckedChange={() => handleToggleTaskStatus(task)}
+                        />
+                        <div>
+                          <p className={`text-sm font-medium ${task.status === 'completed' ? 'line-through text-gray-400' : 'text-gray-900'}`}>
+                            {task.title}
+                          </p>
+                          <Badge variant="outline" className="text-[10px] uppercase">{task.priority}</Badge>
+                        </div>
+                      </div>
+
+                      {/* ADD THIS BUTTON FOR DELETING */}
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleDeleteTask(task.task_id)}
+                        className="text-gray-400 hover:text-red-600"
+                      >
+                        <X className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
                 {selectedProject.members && selectedProject.members.length > 0 ? (
                   <div>
                     <h4 className="mb-4">Team Members</h4>
@@ -1129,6 +1256,41 @@ export default function Projects() {
                     </div>
                   </div>
                 )}
+
+                {/* Create Task Dialog */}
+                <Dialog open={isTaskDialogOpen} onOpenChange={setIsTaskDialogOpen}>
+                  <DialogContent className="sm:max-w-[425px]">
+                    <DialogHeader>
+                      <DialogTitle>Add New Task</DialogTitle>
+                    </DialogHeader>
+                    <div className="grid gap-4 py-4">
+                      <div className="grid gap-2">
+                        <Label>Task Title</Label>
+                        <Input
+                          placeholder="What needs to be done?"
+                          value={newTask.title}
+                          onChange={(e) => setNewTask({ ...newTask, title: e.target.value })}
+                        />
+                      </div>
+                      <div className="grid gap-2">
+                        <Label>Assign To</Label>
+                        <select
+                          className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                          value={newTask.assignee_id}
+                          onChange={(e) => setNewTask({ ...newTask, assignee_id: e.target.value })}
+                        >
+                          <option value="">Select a member</option>
+                          {selectedProject?.members?.map((m) => (
+                            <option key={m.id} value={m.id}>{m.name}</option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                    <DialogFooter>
+                      <Button onClick={handleCreateTask}>Save Task</Button>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
 
                 {/* Attachments Upload Section */}
                 <div className="border-t border-gray-200 pt-6">

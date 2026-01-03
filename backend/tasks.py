@@ -1,13 +1,12 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional
 
 from fastapi import APIRouter, status, Depends, HTTPException
 from pydantic import BaseModel
-from sqlalchemy import text
 
 from databases import db_dependency
 from models import Project, User, ProjectMembers, Task
-from users import get_current_user_id, get_user_info
+from users import get_current_user_id
 
 router = APIRouter(prefix="/api/task", tags=["Task"])
 
@@ -155,12 +154,20 @@ def update_task(task_id: int, task: TaskUpdate, db: db_dependency, current_user_
         ProjectMembers.project_id == t.project_id,
         ProjectMembers.user_id == current_user_id
     ).first()
-    if not member:
-        raise HTTPException(status_code=403, detail="Not a project member")
+
+    is_admin = member and member.role == 'admin'
+    is_assignee = t.assignee_id == current_user_id
+    is_creator = t.assigned_by == current_user_id
+
+    if not (is_admin or is_assignee or is_creator):
+        raise HTTPException(status_code=403, detail="Not authorized to update this task")
+
     # Update fields
-    for field, value in task.dict(exclude_unset=True).items():
+    update_data = task.dict(exclude_unset=True)
+    for field, value in update_data.items():
         setattr(t, field, value)
-    t.updated_at = datetime.now()
+
+    t.updated_at = datetime.now(timezone.utc)
     db.commit()
     db.refresh(t)
     return {"message": "Task updated", "task_id": t.task_id}
