@@ -57,11 +57,9 @@ def login(credentials: LoginDto, db: Session = Depends(get_db)):
     response.set_cookie(
         key="session_id",
         value=session_id,
-        httponly=True,  # Prevents JS access
-        # For local development over HTTP we must NOT set `secure=True` otherwise
-        # browsers will ignore the cookie. In production over HTTPS set `secure=True`.
+        httponly=True,
         secure=False,
-        samesite='lax',
+        samesite="lax",
         path="/",
     )
 

@@ -6,7 +6,7 @@ from pydantic import BaseModel
 import os
 import shutil
 
-from databases import get_db
+from databases import get_db, db_dependency
 from models import Submission, Task, Attachment, ProjectMembers, SubmissionStatus
 from users import get_current_user_id
 
@@ -25,13 +25,13 @@ class SubmissionResponse(BaseModel):
     class Config:
         from_attributes = True
 
-@router.post("/task/{task_id}", response_model=SubmissionResponse)
-async def submit_task(
-        task_id: int,
-        comment: str = Form(...),
-        files: List[UploadFile] = File(None),
-        db: Session = Depends(get_db),
-        current_user_id: int = Depends(get_current_user_id)  # Remains unchanged
+@router.post("/task/{task_id}")
+def submit_task(
+    task_id: int,
+    current_user_id: int = Depends(get_current_user_id),
+    db: Session = Depends(get_db),
+    comment: Optional[str] = Form(None),
+    files: Optional[List[UploadFile]] = File(None),
 ):
     """Submit a task with optional files"""
     print("!!! INSIDE SUBMIT_TASK FUNCTION !!!")
@@ -106,8 +106,7 @@ async def submit_task(
 @router.get("/task/{task_id}")
 def get_task_submission(
     task_id: int,
-    db: Session = Depends(get_db),
-    current_user_id: int = Depends(get_current_user_id)
+    db: Session = Depends(get_db)
 ):
     """Get submission for a task"""
     try:

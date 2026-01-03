@@ -334,7 +334,7 @@ export default function Tasks() {
       });
 
       const response = await fetch(
-        `${SUBMISSION_API}/task/${selectedTask.task_id}`,
+        `/api/submission/task/${selectedTask.task_id}`,
         {
           method: "POST",
           body: formData,
@@ -347,7 +347,6 @@ export default function Tasks() {
         throw new Error(errorData.detail || 'Submission failed');
       }
 
-      const result = await response.json();
       alert('Submitted successfully!');
 
       // Reset submission states
