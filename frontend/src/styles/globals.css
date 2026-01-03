@@ -1,0 +1,463 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  --font-size: 16px;
+  --background: #ffffff;
+  --foreground: oklch(0.145 0 0);
+  --card: #ffffff;
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: #030213;
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.95 0.0058 264.53);
+  --secondary-foreground: #030213;
+  --muted: #ececf0;
+  --muted-foreground: #717182;
+  --accent: #e9ebef;
+  --accent-foreground: #030213;
+  --destructive: #d4183d;
+  --destructive-foreground: #ffffff;
+  --border: rgba(0, 0, 0, 0.1);
+  --input: transparent;
+  --input-background: #f3f3f5;
+  --switch-background: #cbced4;
+  --font-weight-medium: 500;
+  --font-weight-normal: 400;
+  --ring: oklch(0.708 0 0);
+  --chart-1: oklch(0.646 0.222 41.116);
+  --chart-2: oklch(0.6 0.118 184.704);
+  --chart-3: oklch(0.398 0.07 227.392);
+  --chart-4: oklch(0.828 0.189 84.429);
+  --chart-5: oklch(0.769 0.188 70.08);
+  --radius: 0.625rem;
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: #030213;
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
+}
+
+/* Base font + layout helpers */
+html {
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+    Roboto, "Helvetica Neue", Arial;
+}
+
+body {
+  background: linear-gradient(180deg, var(--background) 0%, #f7f9fc 100%);
+  color: var(--foreground);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Centered content container used across pages */
+.app-container {
+  max-width: 1120px;
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: 1rem;
+  padding-right: 1rem;
+}
+
+/* Subtle elevated card style for better depth */
+[data-slot="card"] {
+  box-shadow: 0 6px 18px rgba(16,24,40,0.06), 0 1px 2px rgba(16,24,40,0.04);
+  transition: transform 160ms ease, box-shadow 160ms ease;
+}
+
+[data-slot="card"]:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 12px 30px rgba(16,24,40,0.08), 0 4px 6px rgba(16,24,40,0.06);
+}
+
+/* Sidebar theming */
+.sidebar {
+  background: linear-gradient(180deg, var(--color-sidebar) 0%, color-mix(in srgb, var(--color-sidebar) 92%, white));
+  border: 1px solid var(--color-sidebar-border);
+  padding: 0.5rem;
+}
+
+.sidebar .nav-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0.95rem;
+  border-radius: 0.75rem;
+  color: var(--color-sidebar-foreground) !important;
+  background: transparent !important;
+  transition: background 160ms ease, transform 160ms ease, color 160ms ease;
+}
+
+.sidebar .nav-item:hover {
+  background: color-mix(in srgb, var(--color-sidebar-accent) 8%, transparent) !important;
+  transform: translateY(-1px);
+}
+
+.sidebar .nav-item[data-active="true"] {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--color-sidebar-primary) 12%, white), color-mix(in srgb, var(--color-sidebar-accent) 6%, white)) !important;
+  color: var(--color-sidebar-primary-foreground) !important;
+  box-shadow: 0 6px 18px rgba(2,6,23,0.06);
+}
+
+.sidebar .nav-item svg {
+  color: inherit;
+  opacity: 0.95;
+}
+
+/* Ensure small badges (unread) stand out on the themed sidebar */
+.sidebar .ml-auto.bg-red-500 {
+  box-shadow: 0 1px 0 rgba(0,0,0,0.06);
+}
+
+/* Brand button in header */
+.brand-button {
+  background: transparent;
+  border: none;
+  padding: 0.15rem 0.25rem;
+  cursor: pointer;
+}
+
+.brand-button:hover {
+  opacity: 0.95;
+}
+
+.dark {
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.145 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.145 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.985 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.269 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.396 0.141 25.723);
+  --destructive-foreground: oklch(0.637 0.237 25.331);
+  --border: oklch(0.269 0 0);
+  --input: oklch(0.269 0 0);
+  --ring: oklch(0.439 0 0);
+  --font-weight-medium: 500;
+  --font-weight-normal: 400;
+  --chart-1: oklch(0.488 0.243 264.376);
+  --chart-2: oklch(0.696 0.17 162.48);
+  --chart-3: oklch(0.769 0.188 70.08);
+  --chart-4: oklch(0.627 0.265 303.9);
+  --chart-5: oklch(0.645 0.246 16.439);
+  --sidebar: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(0.269 0 0);
+  --sidebar-ring: oklch(0.439 0 0);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-input-background: var(--input-background);
+  --color-switch-background: var(--switch-background);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+  }
+}
+
+/**
+ * Base typography. This is not applied to elements which have an ancestor with a Tailwind text class.
+ */
+@layer base {
+  :where(:not(:has([class*=' text-']), :not(:has([class^='text-'])))) {
+    h1 {
+      font-size: var(--text-2xl);
+      font-weight: var(--font-weight-medium);
+      line-height: 1.5;
+    }
+
+    h2 {
+      font-size: var(--text-xl);
+      font-weight: var(--font-weight-medium);
+      line-height: 1.5;
+    }
+
+    h3 {
+      font-size: var(--text-lg);
+      font-weight: var(--font-weight-medium);
+      line-height: 1.5;
+    }
+
+    h4 {
+      font-size: var(--text-base);
+      font-weight: var(--font-weight-medium);
+      line-height: 1.5;
+    }
+
+    p {
+      font-size: var(--text-base);
+      font-weight: var(--font-weight-normal);
+      line-height: 1.5;
+    }
+
+    label {
+      font-size: var(--text-base);
+      font-weight: var(--font-weight-medium);
+      line-height: 1.5;
+    }
+
+    button {
+      font-size: var(--text-base);
+      font-weight: var(--font-weight-medium);
+      line-height: 1.5;
+    }
+
+    input {
+      font-size: var(--text-base);
+      font-weight: var(--font-weight-normal);
+      line-height: 1.5;
+    }
+  }
+}
+
+html {
+  font-size: var(--font-size);
+}
+
+/* Custom scrollbar styles for chat */
+.chat-scrollbar::-webkit-scrollbar {
+  width: 8px;
+}
+
+.chat-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.chat-scrollbar::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 4px;
+}
+
+.chat-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* Fade in animation for delete button */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Smooth interaction helpers ------------------------------------------------- */
+:root {
+  --motion-quick: 120ms;
+  --motion-default: 180ms;
+  --motion-medium: 260ms;
+  --easing-default: cubic-bezier(.2,.9,.2,1);
+}
+
+/* Apply gentle transitions to common interactive primitives */
+button, a, input, select, textarea {
+  transition: background-color var(--motion-default) var(--easing-default),
+              color var(--motion-default) var(--easing-default),
+              transform var(--motion-default) var(--easing-default),
+              box-shadow var(--motion-default) var(--easing-default),
+              opacity var(--motion-default) var(--easing-default);
+}
+
+/* Avatar and images: subtle fade/scale on load and hover */
+.app-container img, .avatar img, img.avatar-img {
+  transition: transform var(--motion-default) var(--easing-default),
+              opacity var(--motion-default) var(--easing-default),
+              filter var(--motion-default) var(--easing-default);
+  will-change: transform, opacity;
+}
+.app-container img:hover, .avatar img:hover, img.avatar-img:hover {
+  transform: translateY(-2px) scale(1.02);
+}
+
+/* Brand and header micro interactions */
+.brand-button {
+  transition: transform var(--motion-quick) var(--easing-default), opacity var(--motion-quick) var(--easing-default);
+}
+.brand-button:hover {
+  transform: translateY(-2px) scale(1.01);
+}
+
+/* Button-specific polish */
+[data-slot="button"] {
+  will-change: transform, box-shadow, opacity;
+  transition: transform var(--motion-quick) var(--easing-default),
+              box-shadow var(--motion-quick) var(--easing-default),
+              opacity var(--motion-quick) var(--easing-default),
+              background-color var(--motion-quick) var(--easing-default);
+}
+
+[data-slot="button"]:hover {
+  transform: translateY(-2px) scale(1.01);
+  box-shadow: 0 8px 22px rgba(2,6,23,0.06);
+}
+
+[data-slot="button"]:active {
+  transform: translateY(0px) scale(0.995);
+  box-shadow: 0 4px 10px rgba(2,6,23,0.06) inset;
+  opacity: 0.98;
+}
+
+[data-slot="button"]:focus {
+  outline: none;
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--color-ring) 14%, transparent);
+}
+
+/* Accessible focus for keyboard users */
+:focus-visible[data-slot="button"] {
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--color-ring) 18%, transparent);
+}
+
+/* Input focus polish */
+input:focus, textarea:focus, select:focus {
+  box-shadow: 0 6px 18px rgba(2,6,23,0.06);
+  transform: translateY(-1px);
+}
+
+/* Slight lift for cards already using data-slot="card" (polish) */
+[data-slot="card"] {
+  will-change: transform, box-shadow;
+}
+
+/* Navigation item focus/active polish */
+.sidebar .nav-item:focus,
+.sidebar .nav-item[aria-pressed="true"],
+.sidebar .nav-item[data-active="true"] {
+  transform: translateY(-1px) scale(1.005);
+}
+
+/* Colored icon badges for sidebar items */
+.sidebar .nav-item svg {
+  padding: 6px;
+  border-radius: 8px;
+  background: transparent;
+  transition: background var(--motion-default) var(--easing-default), color var(--motion-default) var(--easing-default), transform var(--motion-default) var(--easing-default);
+}
+.sidebar .nav-item:hover svg {
+  background: color-mix(in srgb, var(--color-sidebar-primary) 8%, transparent);
+  color: var(--color-sidebar-primary);
+  transform: translateY(-2px) scale(1.03);
+}
+.sidebar .nav-item[data-active="true"] svg {
+  background: linear-gradient(90deg, #3b82f6 0%, #8b5cf6 100%);
+  color: #ffffff;
+  box-shadow: 0 6px 18px rgba(59,130,246,0.12);
+}
+
+/* Ensure SVG strokes/fills inherit the color we set above */
+.sidebar .nav-item svg, .sidebar .nav-item svg * {
+  color: inherit !important;
+  stroke: currentColor !important;
+  fill: currentColor !important;
+}
+
+/* Per-item color accents */
+.sidebar .nav-item.nav-dashboard svg[data-icon],
+.sidebar .nav-item.nav-dashboard svg {
+  background: linear-gradient(90deg,#34d399 0%,#06b6d4 100%);
+  color: white;
+}
+.sidebar .nav-item.nav-projects svg {
+  background: linear-gradient(90deg,#60a5fa 0%,#7c3aed 100%);
+  color: white;
+}
+.sidebar .nav-item.nav-tasks svg {
+  background: linear-gradient(90deg,#f97316 0%,#f59e0b 100%);
+  color: white;
+}
+.sidebar .nav-item.nav-notifications svg {
+  background: linear-gradient(90deg,#8b5cf6 0%,#a78bfa 100%);
+  color: white;
+}
+.sidebar .nav-item.nav-edit svg {
+  background: linear-gradient(90deg,#10b981 0%,#06b6d4 100%);
+  color: white;
+}
+
+/* Slightly stronger colored buttons for key actions */
+[data-slot="button"].pop {
+  background-clip: padding-box;
+}
+
+/* Avatar edit button color fallback if utility class not present */
+.w-8.h-8.bg-blue-600 {
+  background: linear-gradient(90deg, #2563eb 0%, #7c3aed 100%); /* blue->purple */
+}
+
+/* Small utility animations */
+.fade-in { animation: fadeIn var(--motion-medium) var(--easing-default) both; }
+.pop {
+  transform-origin: center;
+  transition: transform var(--motion-quick) var(--easing-default);
+}
+
+/* Reduce motion preference respect */
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
