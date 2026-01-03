@@ -364,6 +364,38 @@ export default function Tasks() {
     }
   };
 
+  const handleDeleteSubmission = async () => {
+    if (!selectedTask?.submission) return;
+
+    if (!confirm("Are you sure you want to delete this submission?")) {
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      // FIX: Use SUBMISSION_API constant
+      const response = await fetch(`api/submission/${selectedTask.submission.id}`, {
+        method: "DELETE",
+        credentials: "include", // Ensure auth headers/cookies are sent
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.detail || 'Failed to delete submission');
+      }
+
+      alert('Submission deleted successfully');
+
+      setIsSubmissionDialogOpen(false);
+      setSelectedTask(null);
+      window.location.reload();
+    } catch (error: any) {
+      alert(`Delete Error: ${error.message}`);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div>
@@ -515,7 +547,7 @@ export default function Tasks() {
                               className={`flex items-center gap-1 ${dueInfo.urgent ? "text-red-600" : "text-gray-600"}`}
                             >
                               <Calendar className="w-4 h-4" />
-                              <span>{task.dueDate}</span>
+                              <span>{task.due_date}</span>
                             </div>
                             <span className="text-gray-400">
                               •
@@ -569,14 +601,6 @@ export default function Tasks() {
                                     View Details
                                   </Button>
                                 </div>
-                                {task.submission.feedback && (
-                                  <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg">
-                                    <p className="text-sm text-amber-900">
-                                      <strong>Feedback:</strong>{" "}
-                                      {task.submission.feedback}
-                                    </p>
-                                  </div>
-                                )}
                               </div>
                             ) : (
                               <Button
@@ -648,212 +672,135 @@ export default function Tasks() {
 
                 {selectedTask.submission ? (
                   <>
-                    {/* Existing Submission */}
+                    {/* Existing Submission Details */}
                     <div>
                       <div className="flex items-center justify-between mb-3">
-                        <label className="text-sm">
-                          Status
-                        </label>
+                        <label className="text-sm text-gray-600">Status</label>
                         <Badge
-                          className={
-                            getSubmissionStatusBadge(
-                              selectedTask.submission.status,
-                            ).color
-                          }
+                          className={getSubmissionStatusBadge(selectedTask.submission.status).color}
                           variant="outline"
                         >
-                          {selectedTask.submission.status.replace(
-                            "-",
-                            " ",
-                          )}
+                          {selectedTask.submission.status.replace("-", " ")}
                         </Badge>
                       </div>
                       <div className="mb-3">
-                        <label className="text-sm text-gray-600">
-                          Submitted At
-                        </label>
-                        <p className="text-gray-900">
-                          {selectedTask.submission.submittedAt}
-                        </p>
+                        <label className="text-sm text-gray-600">Submitted At</label>
+                        <p className="text-gray-900">{selectedTask.submission.submittedAt}</p>
                       </div>
                       <div className="mb-4">
-                        <label className="text-sm text-gray-600">
-                          Comment
-                        </label>
-                        <p className="text-gray-900">
-                          {selectedTask.submission.comment}
-                        </p>
+                        <label className="text-sm text-gray-600">Comment</label>
+                        <p className="text-gray-900">{selectedTask.submission.comment}</p>
                       </div>
                     </div>
 
-                    {/* Submitted Files */}
+                    {/* Submitted Files List */}
                     <div>
-                      <label className="text-sm text-gray-600 mb-3 block">
-                        Submitted Files
-                      </label>
+                      <label className="text-sm text-gray-600 mb-3 block">Submitted Files</label>
                       <div className="space-y-2">
-                        {selectedTask.submission.files.map(
-                          (file) => (
-                            <div
-                              key={file.id}
-                              className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors group"
-                            >
-                              <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center flex-shrink-0">
-                                <FileText className="w-5 h-5 text-blue-600" />
-                              </div>
-                              <div className="flex-1 min-w-0">
-                                <p className="text-gray-900 text-sm truncate">
-                                  {file.name}
-                                </p>
-                                <p className="text-gray-600 text-xs">
-                                  {file.size}
-                                </p>
-                              </div>
+                        {selectedTask.submission.files.map((file) => (
+                          <div key={file.id} className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">
+                            <FileText className="w-5 h-5 text-blue-600" />
+                            <div className="flex-1 min-w-0">
+                              <p className="text-gray-900 text-sm truncate">{file.name}</p>
+                              <p className="text-gray-600 text-xs">{file.size}</p>
                             </div>
-                          ),
-                        )}
+                          </div>
+                        ))}
                       </div>
                     </div>
 
-                    {/* Feedback */}
+                    {/* Feedback Section */}
                     {selectedTask.submission.feedback && (
                       <div>
-                        <label className="text-sm text-gray-600 mb-2 block">
-                          Feedback
-                        </label>
+                        <label className="text-sm text-gray-600 mb-2 block">Feedback</label>
                         <div className="p-4 bg-amber-50 border border-amber-200 rounded-lg">
-                          <p className="text-amber-900">
-                            {selectedTask.submission.feedback}
-                          </p>
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Resubmit if needed */}
-                    {selectedTask.submission.status ===
-                      "revision-requested" && (
-                      <div className="pt-4 border-t border-gray-200">
-                        <h4 className="mb-3">Resubmit Work</h4>
-                        <div className="space-y-3">
-                          <div>
-                            <label className="text-sm text-gray-600 mb-2 block">
-                              Comment
-                            </label>
-                            <Textarea
-                              placeholder="Add comments about your resubmission..."
-                              value={submissionComment}
-                              onChange={(e) =>
-                                setSubmissionComment(
-                                  e.target.value,
-                                )
-                              }
-                              rows={3}
-                            />
-                          </div>
-                          <div>
-                            <label className="text-sm text-gray-600 mb-2 block">
-                              Upload Files
-                            </label>
-                            <div className="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center hover:border-blue-400 transition-colors cursor-pointer">
-                              <Upload className="w-8 h-8 text-gray-400 mx-auto mb-2" />
-                              <p className="text-gray-600 text-sm">
-                                Click to upload or drag and drop
-                              </p>
-                              <p className="text-gray-500 text-xs mt-1">
-                                PDF, DOC, DOCX, ZIP (max 10MB)
-                              </p>
-                            </div>
-                          </div>
+                          <p className="text-amber-900">{selectedTask.submission.feedback}</p>
                         </div>
                       </div>
                     )}
                   </>
                 ) : (
-                  <>
-                    {/* New Submission */}
-                    <div className="space-y-4">
-                      <div>
-                        <label className="text-sm text-gray-600 mb-2 block">
-                          Comment
-                        </label>
-                        <Textarea
-                          placeholder="Add comments about your submission..."
-                          value={submissionComment}
-                          onChange={(e) =>
-                            setSubmissionComment(e.target.value)
-                          }
-                          rows={4}
-                        />
-                      </div>
-                      <div>
-                        <label className="text-sm text-gray-600 mb-2 block">
-                          Upload Files
-                        </label>
-                        <input
-                          type="file"
-                          multiple
-                          onChange={(e) => {
-                            if (e.target.files) {
-                              setSubmissionFiles(Array.from(e.target.files));
-                            }
-                          }}
-                          className="hidden"
-                          id="file-upload"
-                        />
-                        <label
-                          htmlFor="file-upload"
-                          className="block border-2 border-dashed border-gray-300 rounded-lg p-12 text-center hover:border-blue-400 transition-colors cursor-pointer"
-                        >
-                          <Upload className="w-12 h-12 text-gray-400 mx-auto mb-3" />
-                          <p className="text-gray-600">
-                            Click to upload or drag and drop
-                          </p>
-                          <p className="text-gray-500 text-sm mt-1">
-                            PDF, DOC, DOCX, ZIP (max 10MB)
-                          </p>
-                        </label>
-                        {submissionFiles.length > 0 && (
-                          <div className="mt-3 space-y-2">
-                            {submissionFiles.map((file, idx) => (
-                              <div key={idx} className="flex items-center gap-2 text-sm text-gray-600">
-                                <FileText className="w-4 h-4" />
-                                <span>{file.name}</span>
-                                <span className="text-gray-400">({(file.size / 1024).toFixed(2)} KB)</span>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
+                  /* New Submission Form */
+                  <div className="space-y-4">
+                    <div>
+                      <label className="text-sm text-gray-600 mb-2 block">Comment</label>
+                      <Textarea
+                        placeholder="Add comments about your submission..."
+                        value={submissionComment}
+                        onChange={(e) => setSubmissionComment(e.target.value)}
+                        rows={4}
+                      />
                     </div>
-                  </>
+                    <div>
+                      <label className="text-sm text-gray-600 mb-2 block">Upload Files</label>
+                      <input
+                        type="file"
+                        multiple
+                        onChange={(e) => e.target.files && setSubmissionFiles(Array.from(e.target.files))}
+                        className="hidden"
+                        id="file-upload"
+                      />
+                      <label
+                        htmlFor="file-upload"
+                        className="block border-2 border-dashed border-gray-300 rounded-lg p-12 text-center hover:border-blue-400 transition-colors cursor-pointer"
+                      >
+                        <Upload className="w-12 h-12 text-gray-400 mx-auto mb-3" />
+                        <p className="text-gray-600">Click to upload or drag and drop</p>
+                      </label>
+                      {submissionFiles.length > 0 && (
+                        <div className="mt-3 space-y-2">
+                          {submissionFiles.map((file, idx) => (
+                            <div key={idx} className="flex items-center gap-2 text-sm text-gray-600">
+                              <FileText className="w-4 h-4" />
+                              <span>{file.name} ({(file.size / 1024).toFixed(2)} KB)</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
                 )}
               </div>
 
-              <DialogFooter>
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    setIsSubmissionDialogOpen(false);
-                    setSubmissionComment("");
-                    setSubmissionFiles([]);
-                  }}
-                >
-                  {selectedTask.submission ? "Close" : "Cancel"}
-                </Button>
-                {(!selectedTask.submission ||
-                  selectedTask.submission.status ===
-                    "revision-requested") && (
+              {/* FOOTER WITH DELETE BUTTON */}
+              <DialogFooter className="flex flex-row items-center justify-between border-t pt-4">
+                <div className="flex-1">
+                  {/* Delete button only shows if it's already submitted and not reviewed */}
+                  {selectedTask?.submission?.status === "submitted" && (
+                    <Button
+                      variant="ghost"
+                      className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                      onClick={handleDeleteSubmission}
+                      disabled={isSubmitting}
+                    >
+                      <XCircle className="w-4 h-4 mr-2" />
+                      {isSubmitting ? "Deleting..." : "Delete Submission"}
+                    </Button>
+                  )}
+                </div>
+
+                <div className="flex gap-2">
                   <Button
-                    onClick={handleSubmit}
-                    className="bg-blue-600 hover:bg-blue-700"
-                    disabled={isSubmitting || !submissionComment.trim()}
+                    variant="outline"
+                    onClick={() => {
+                      setIsSubmissionDialogOpen(false);
+                      setSubmissionComment("");
+                      setSubmissionFiles([]);
+                    }}
                   >
-                    <Send className="w-4 h-4 mr-2" />
-                    {isSubmitting ? 'Submitting...' : (selectedTask.submission
-                      ? "Resubmit"
-                      : "Submit")}
+                    {selectedTask.submission ? "Close" : "Cancel"}
                   </Button>
-                )}
+                  {(!selectedTask.submission || selectedTask.submission.status === "revision-requested") && (
+                    <Button
+                      onClick={handleSubmit}
+                      className="bg-blue-600 hover:bg-blue-700"
+                      disabled={isSubmitting || !submissionComment.trim()}
+                    >
+                      <Send className="w-4 h-4 mr-2" />
+                      {isSubmitting ? 'Submitting...' : (selectedTask.submission ? "Resubmit" : "Submit")}
+                    </Button>
+                  )}
+                </div>
               </DialogFooter>
             </>
           )}
