@@ -64,35 +64,16 @@ const formatTimeAgo = (timestamp: string): string => {
 };
 
 export default function Dashboard() {
-  const upcomingTasks: Task[] = [
-    {
-      id: "1",
-      title: "Review cuối kỳ",
-      project: "Final Term",
-      dueDate: "2025-11-07",
-      priority: "high",
-      status: "in-progress",
-    },
-    {
-      id: "2",
-      title: "Kế hoạch đi dã ngoại",
-      project: "Spring 2026",
-      dueDate: "2025-11-08",
-      priority: "medium",
-      status: "pending",
-    },
-    {
-      id: "3",
-      title: "BTL XSTK",
-      project: "XSTK",
-      dueDate: "2025-11-09",
-      priority: "high",
-      status: "in-progress",
-    },
-  ];
+  const [upcomingTasks, setUpcomingTasks] = useState([]);
 
   const [invitations, setInvitations] = useState<Invitation[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    fetch('api/task/get_upcoming_tasks')
+      .then(res => res.json())
+      .then(data => setUpcomingTasks(data));
+  }, []);
 
   const fetchInvitations = async () => {
     try {

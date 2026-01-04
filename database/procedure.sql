@@ -180,3 +180,35 @@ BEGIN
 END //
 
 DELIMITER ;
+
+DELIMITER //
+
+CREATE PROCEDURE GetUserUpcomingTasks(IN target_user_id INT)
+BEGIN
+    SELECT
+        t.task_id,
+        t.title,
+        p.name AS project_name,
+        t.priority,
+        t.due_date,
+        t.status,
+        -- Scoring Logic: High (3), Medium (2), Low (1)
+        CASE
+            WHEN t.priority = 'high' THEN 3
+            WHEN t.priority = 'medium' THEN 2
+            WHEN t.priority = 'low' THEN 1
+            ELSE 0
+        END AS priority_weight
+    FROM Task t
+    JOIN Project p ON t.project_id = p.project_id
+    WHERE t.assignee_id = target_user_id
+      AND t.status != 'completed'
+      -- Includes overdue tasks and future tasks,
+      -- prioritizing those with the closest/most past-due dates.
+    ORDER BY
+        priority_weight DESC,
+        t.due_date ASC
+    LIMIT 3;
+END //
+
+DELIMITER ;

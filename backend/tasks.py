@@ -1,8 +1,9 @@
 from datetime import datetime, timezone
-from typing import Optional
+from typing import Optional, Literal
 
 from fastapi import APIRouter, status, Depends, HTTPException
 from pydantic import BaseModel
+from sqlalchemy import text
 
 from databases import db_dependency
 from models import Project, User, ProjectMembers, Task
@@ -106,7 +107,7 @@ class TaskCreate(BaseModel):
     project_id: int
     title: str
     description: Optional[str] = None
-    priority: str = "medium"
+    priority: Literal["high", "medium", "low"] = "medium"
     assignee_id: Optional[int] = None
     due_date: Optional[datetime] = None
 
@@ -187,3 +188,25 @@ def delete_task(task_id: int, db: db_dependency, current_user_id: int = Depends(
     db.delete(t)
     db.commit()
     return {"message": "Task deleted"}
+
+@router.get("/get_upcoming_tasks")
+def get_upcoming_tasks(db: db_dependency, current_user_id: int = Depends(get_current_user_id)):
+    try:
+        query = text ("CALL GetUserUpcomingTasks(:user_id)")
+        result = db.execute(query, {"user_id": current_user_id})
+        upcoming_tasks = []
+        for row in result:
+            upcoming_tasks.append({
+                "id": row.task_id,  # Matches task.id
+                "title": row.title,  # Matches task.title
+                "project": row.project_name,  # Matches task.project
+                "priority": row.priority,  # Matches task.priority
+                "dueDate": row.due_date,  # Matches task.dueDate
+                "status": row.status  # Matches task.status
+            })
+
+        return upcoming_tasks  # Return the list directly for the frontend state
+
+    except Exception as e:
+        print(f"Database Error: {e}")
+        raise HTTPException(status_code=500, detail="Failed to fetch dashboard tasks")

@@ -156,7 +156,13 @@ export default function Projects() {
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [isTaskDialogOpen, setIsTaskDialogOpen] = useState(false);
   const [projectTasks, setProjectTasks] = useState([]); // Store tasks for the selected project
-    const [newTask, setNewTask] = useState({ title: '', assignee_id: '', priority: 'medium' });
+  const [newTask, setNewTask] = useState({
+      title: '',
+      description: '',
+      priority: 'medium',
+      assignee_id: '',
+      due_date: ''
+    });
 
   // Fetch current user ID
   useEffect(() => {
@@ -733,19 +739,29 @@ export default function Projects() {
 
     // Create a new task
     const handleCreateTask = async () => {
+      if (!selectedProject?.id || !newTask.title) return;
+
+      const payload = {
+        project_id: selectedProject.id, // Backend still needs this to check membership
+        title: newTask.title,
+        description: newTask.description || null,
+        priority: newTask.priority,
+        assignee_id: newTask.assignee_id ? parseInt(newTask.assignee_id) : null,
+        // Ensure date is sent in a format FastAPI's datetime can parse
+        due_date: newTask.due_date ? new Date(newTask.due_date).toISOString() : null
+      };
+
       const response = await fetch('/api/task/', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...newTask,
-          project_id: selectedProject.id,
-          due_date: new Date().toISOString() // Or from a date picker
-        }),
+        body: JSON.stringify(payload),
         credentials: 'include'
       });
 
       if (response.ok) {
-        fetchTasks(selectedProject.id); // Refresh list
+        // Clear state after success
+        setNewTask({ title: '', description: '', priority: 'medium', assignee_id: '', due_date: '' });
+        fetchTasks(selectedProject.id);
         setIsTaskDialogOpen(false);
       }
     };
@@ -1282,6 +1298,7 @@ export default function Projects() {
                       <DialogTitle>Add New Task</DialogTitle>
                     </DialogHeader>
                     <div className="grid gap-4 py-4">
+                      {/* Title */}
                       <div className="grid gap-2">
                         <Label>Task Title</Label>
                         <Input
@@ -1290,6 +1307,44 @@ export default function Projects() {
                           onChange={(e) => setNewTask({ ...newTask, title: e.target.value })}
                         />
                       </div>
+
+                      {/* Description */}
+                      <div className="grid gap-2">
+                        <Label>Description</Label>
+                        <Textarea
+                          placeholder="Add more details..."
+                          value={newTask.description}
+                          onChange={(e) => setNewTask({ ...newTask, description: e.target.value })}
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-4">
+                        {/* Priority */}
+                        <div className="grid gap-2">
+                          <Label>Priority</Label>
+                          <select
+                            className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                            value={newTask.priority}
+                            onChange={(e) => setNewTask({ ...newTask, priority: e.target.value })}
+                          >
+                            <option value="low">Low</option>
+                            <option value="medium">Medium</option>
+                            <option value="high">High</option>
+                          </select>
+                        </div>
+
+                        {/* Due Date */}
+                        <div className="grid gap-2">
+                          <Label>Due Date</Label>
+                          <Input
+                            type="date"
+                            value={newTask.due_date}
+                            onChange={(e) => setNewTask({ ...newTask, due_date: e.target.value })}
+                          />
+                        </div>
+                      </div>
+
+                      {/* Assignee */}
                       <div className="grid gap-2">
                         <Label>Assign To</Label>
                         <select
