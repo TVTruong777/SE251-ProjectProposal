@@ -131,21 +131,21 @@ export default function Dashboard() {
   };
 
   const getDaysUntilDue = (dueDate: string) => {
-    // This is the original function which is likely not needed now,
-    // but kept here for reference if you are using it elsewhere.
-    const today = new Date("2025-11-06");
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
     const due = new Date(dueDate);
+    due.setHours(0, 0, 0, 0);
+
     const diffTime = due.getTime() - today.getTime();
-    const diffDays = Math.ceil(
-      diffTime / (1000 * 60 * 60 * 24),
-    );
+    const diffDays = diffTime / (1000 * 60 * 60 * 24);
 
     if (diffDays === 0) return "Today";
     if (diffDays === 1) return "Tomorrow";
-    if (diffDays < 0)
-      return `${Math.abs(diffDays)} days overdue`;
+    if (diffDays < 0) return `${Math.abs(diffDays)} days overdue`;
     return `In ${diffDays} days`;
   };
+
 
   if (isLoading) {
     return <p>Loading invitations...</p>;

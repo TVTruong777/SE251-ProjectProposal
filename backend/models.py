@@ -101,12 +101,12 @@ class Project(Base):
 
     # Relationships
     creator = relationship("User", back_populates="created_projects")
-    members = relationship("ProjectMembers", back_populates="project")
-    tasks = relationship("Task", back_populates="project")
-    attachments = relationship("Attachment", back_populates="project")
-    invitations = relationship("Invitation", back_populates="project")
-    messages = relationship("Message", back_populates="project")
-    notifications = relationship("Notification", back_populates="related_project")
+    members = relationship("ProjectMembers", back_populates="project", cascade="all, delete-orphan")
+    tasks = relationship("Task", back_populates="project", cascade="all, delete-orphan")
+    attachments = relationship("Attachment", back_populates="project", cascade="all, delete-orphan")
+    invitations = relationship("Invitation", back_populates="project", cascade="all, delete-orphan")
+    messages = relationship("Message", back_populates="project", cascade="all, delete-orphan")
+    notifications = relationship("Notification", back_populates="related_project", cascade="all, delete-orphan")
 
 # ====================================================================
 # PROJECT MEMBERS

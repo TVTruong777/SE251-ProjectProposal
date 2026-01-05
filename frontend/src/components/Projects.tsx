@@ -29,7 +29,7 @@ import {
   Bot,
   X,
   Mail,
-  UserPlus,
+  UserPlus, Trash2, LogOut,
 } from "lucide-react";
 import React, { useState, useEffect, useCallback } from "react";
 import Chatbot from "./Chatbot";
@@ -809,6 +809,39 @@ export default function Projects() {
         console.error("Update error:", err);
       }
     };
+  const handleDeleteProject = async (projectId) => {
+    if (!confirm("Are you sure you want to delete this project? This action cannot be undone.")) return;
+
+    try {
+      const response = await fetch(`/api/project/${projectId}`, {
+        method: 'DELETE',
+        credentials: 'include'
+      });
+      if (response.ok) {
+        setIsDialogOpen(false);
+        fetchProjects(); // Refresh your project list
+      }
+    } catch (error) {
+      console.error("Failed to delete project", error);
+    }
+  };
+
+  const handleLeaveProject = async (projectId) => {
+    if (!confirm("Are you sure you want to leave this project?")) return;
+
+    try {
+      const response = await fetch(`/api/project/${projectId}/leave`, {
+        method: 'DELETE',
+        credentials: 'include'
+      });
+      if (response.ok) {
+        setIsDialogOpen(false);
+        fetchProjects(); // Refresh your project list
+      }
+    } catch (error) {
+      console.error("Failed to leave project", error);
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -1536,6 +1569,33 @@ export default function Projects() {
                   )}
                 </div>
               </div>
+              <DialogFooter className="mt-8 pt-6 border-t border-gray-200 flex sm:justify-between items-center">
+                <div className="text-xs text-gray-500">
+                  {selectedProject.role === "owner"
+                    ? "You are the project owner"
+                    : "You are a team member"}
+                </div>
+
+                {selectedProject.role === "owner" ? (
+                  <Button
+                    variant="destructive"
+                    className="bg-red-50 text-red-600 hover:bg-red-600 hover:text-white border-red-200"
+                    onClick={() => handleDeleteProject(selectedProject.id)}
+                  >
+                    <Trash2 className="w-4 h-4 mr-2" />
+                    Delete Project
+                  </Button>
+                ) : (
+                  <Button
+                    variant="outline"
+                    className="text-red-600 border-red-200 hover:bg-red-50"
+                    onClick={() => handleLeaveProject(selectedProject.id)}
+                  >
+                    <LogOut className="w-4 h-4 mr-2" />
+                    Leave Project
+                  </Button>
+                )}
+              </DialogFooter>
             </>
           )}
         </DialogContent>

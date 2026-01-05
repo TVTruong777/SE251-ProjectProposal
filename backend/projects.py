@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from invitations import InvitationCreate
 from databases import db_dependency, get_db
-from models import Project, User, ProjectMembers, Invitation
+from models import Project, User, ProjectMembers, Invitation, Task, Attachment, Message, Notification
 from users import get_current_user_id, get_user_info
 
 router = APIRouter(prefix="/api/project", tags=["Project"])
@@ -140,6 +140,48 @@ def create_project(
     db.refresh(db_project)
 
     return db_project
+
+@router.delete("/{project_id}")
+def delete_project(db: db_dependency, project_id: int, current_user_id: int = Depends(get_current_user_id)):
+    # 1. Find the project
+    db_project = db.query(Project).filter(Project.project_id == project_id).first()
+
+    if not db_project:
+        raise HTTPException(status_code=404, detail="Project not found")
+
+    try:
+        # 3. Manually delete all "Child" records first to satisfy Foreign Key constraints
+        # Delete in order of dependency
+        db.query(Invitation).filter(Invitation.project_id == project_id).delete()
+        db.query(ProjectMembers).filter(ProjectMembers.project_id == project_id).delete()
+        db.query(Task).filter(Task.project_id == project_id).delete()
+        db.query(Attachment).filter(Attachment.project_id == project_id).delete()
+        db.query(Message).filter(Message.project_id == project_id).delete()
+        db.query(Notification).filter(Notification.related_project_id == project_id).delete()
+
+        # 4. Finally, delete the project itself
+        db.delete(db_project)
+        db.commit()
+        return {"message": "Project and all related data deleted successfully"}
+
+    except Exception as e:
+        db.rollback()
+        # Log the full error to your console so you can see exactly which table failed
+        print(f"DELETE ERROR: {str(e)}")
+        raise HTTPException(status_code=500, detail="Internal Server Error during deletion")
+
+@router.delete("/{project_id}/leave")
+def leave_project(db: db_dependency, project_id: int, user_id: int = Depends(get_current_user_id)):
+    db_project_member = db.query(ProjectMembers).filter(ProjectMembers.project_id == project_id, ProjectMembers.user_id == user_id).first()
+    if not db_project_member:
+        raise HTTPException(status_code=404, detail="Project member not found")
+    try:
+        db.delete(db_project_member)
+        db.commit()
+        return {"message": "You have left the project"}
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(status_code=500, detail=f"Failed to delete project and invitations: {e}")
 
 @router.get("/get_all_contacts", status_code=status.HTTP_200_OK)
 def get_all_contact(db: db_dependency):
